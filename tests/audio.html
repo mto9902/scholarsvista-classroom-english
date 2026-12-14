@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Classroom audio integration test</title>
+<h1>Recording and playback test</h1>
+<p>The test supplies an audio tone in place of a microphone. No device is used.</p>
+<button id="run">Run audio test</button>
+<pre id="log"></pre>
+<script src="../dist/src/sound.js"></script>
+<script>
+const log = text => document.querySelector('#log').textContent += text+'\n';
+const check = (test,label) => {if(!test)throw Error(label);log('PASS '+label)};
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+document.getElementById('run').onclick=async function() {
+  this.disabled=true;
+  const sound=new Sound(), mic=new Microphone();
+  const ctx = new AudioContext();
+  const source=ctx.createOscillator(), sink=ctx.createMediaStreamDestination();
+  source.frequency.value=330;
+  source.connect(sink);
+  source.start();
+  try {
+    await ctx.resume();
+    // Confine the stub to this test page. The MediaRecorder, audio codec and player are real.
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>sink.stream},configurable:true});
+    const take = new Promise((resolve,reject)=>mic.request({
+      start:()=>setTimeout(()=>mic.stop(),1150),tick:()=>{},ready:resolve,failed:reject
+    }));
+    await take;
+    check(mic.url.startsWith('blob:'),'MediaRecorder produced a local recording');
+    check(sink.stream.getTracks().every(t=>t.readyState==='ended'),'Input tracks stopped');
+    const bytes=await (await fetch(mic.url)).arrayBuffer();
+    const decoded=await ctx.decodeAudioData(bytes);
+    check(decoded.duration>.8&&decoded.duration<3&&decoded.getChannelData(0).some(x=>x>.01),'Recorded sound is audible');
+    const seen=[];
+    sound.player.volume=0;
+    await new Promise((resolve,reject)=>sound.sequence([{url:mic.url,user:true},{url:'../dist/assets/audio/01-1.mp3'}],
+      item=>seen.push(item.user?'recording':'model'),resolve,()=>reject(Error('Playback failure'))));
+    check(seen.join(' ')==='recording model','Recording and example played in sequence');
+    mic.discard();check(!mic.url,'Take discarded');
+    navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Off','NotAllowedError')};
+    const message=await new Promise(failed=>mic.request({failed}));
+    check(message.includes('without recording'),'Denied permission offers a fallback');
+    const second=ctx.createMediaStreamDestination();
+    navigator.mediaDevices.getUserMedia=async()=>{await wait(100);return second.stream};
+    const pending=mic.request({failed:msg=>log('FAIL '+msg)});
+    mic.discard();await pending;
+    check(second.stream.getTracks().every(t=>t.readyState==='ended'),'Cancelled permission request releases late stream');
+    log('Audio tests complete.');
+  } catch(err) {log('FAIL '+err)}
+  finally {mic.discard();sound.stop();source.stop();await ctx.close();this.disabled=false;}
+};
+</script>
+</html>
