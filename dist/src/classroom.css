@@ -85,23 +85,51 @@ header {
 }
 /* Playdate Settings and system prompt. */
 dialog {
-  width:min(520px,94vw); padding:18px; color:black; background:white;
+  width:min(540px,94vw); padding:18px; color:black; background:white;
   border:var(--line) solid black;border-radius:var(--radius);max-height:90svh;
 }
 dialog::backdrop {background:rgba(0,0,0,.38)}
 .dialogHead {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;margin-bottom:10px}
-.dialogHead h2 {font-size:2.35rem;text-align:center}
+.dialogHead h2 {font-size:2.2rem;text-align:center}
 .dialogHead button {justify-self:end;width:44px;height:44px;flex:none;font-size:2.25rem}
 .dialogHead .menuBack {justify-self:start;width:auto;font-size:1.55rem;gap:0;padding-right:4px}
 .dialogHead button:hover {outline:2px solid #000;border-radius:4px}
 .row {
   justify-content:space-between; text-align:left; width:100%; min-height:44px;
-  padding:.24em .35em; font-size:1.8rem; border-radius:5px;
+  padding:.24em .35em; font-size:1.75rem; border-radius:5px; gap:10px;
 }
-.row span+span {display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:1.4rem}
+.row span+span {display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:1.35rem}
 .row:focus-visible {outline-color:#000;outline-offset:1px}
 .row img {height:24px;width:24px}
 .row.current {box-shadow:inset 0 0 0 2px black}
+/* Parent / Teacher summary sheet inside Playdate dialog */
+.reportTotals {
+  display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;
+}
+.reportTotals > div {
+  border:2px solid #000; border-radius:6px; padding:8px 12px;
+  display:flex; justify-content:space-between; align-items:baseline;
+}
+.reportTotals b {font-weight:400; font-size:1.55rem}
+.reportTotals span {font:400 1.05rem/1 var(--mono)}
+.dayGrid {
+  display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-bottom:14px;
+}
+.dayCell {
+  border:2px solid #000; border-radius:5px; padding:5px 4px; text-align:center;
+  display:flex; flex-direction:column; gap:2px;
+}
+.dayCell.done {background:var(--yellow)}
+.dayCell b {font-weight:400; font-size:1.25rem; line-height:1}
+.dayCell span {font:400 .72rem/1.1 var(--mono); white-space:nowrap}
+.reportLabel {
+  font-size:1.45rem; border-bottom:2px solid #000; padding-bottom:4px; margin-bottom:6px;
+}
+.reportEmpty {
+  font:700 .9rem/1.45 Galmuri11,sans-serif; padding:6px 2px 10px; color:#333;
+}
+.reportList {margin-bottom:10px}
+.reportActions {border-top:2px solid #000; padding-top:8px}
 
 /* The illustration, transcript and action stay in place while the audio runs. */
 main {
@@ -136,6 +164,12 @@ p:lang(ko) {
   font:700 clamp(.97rem,calc(1.18 * var(--unit)),1.35rem)/1.45 Galmuri11,sans-serif;
   margin-top:.35em;word-break:keep-all;overflow-wrap:anywhere;
 }
+.koHidden {margin-top:.35em}
+.koPeek {
+  font:700 clamp(.85rem,calc(1.02 * var(--unit)),1.12rem)/1.35 Galmuri11,sans-serif;
+  color:#444; border-bottom:2px dotted #666; padding:2px 2px;
+}
+.koPeek:hover {background:var(--yellow); color:#000; border-bottom-color:#000}
 .blank {
   background:var(--yellow);display:inline-block;
   width:3.8em;height:.8em;vertical-align:baseline;
@@ -145,6 +179,11 @@ p:lang(ko) {
   background:var(--yellow);box-decoration-break:clone;-webkit-box-decoration-break:clone;
   box-shadow: .08em 0 var(--yellow),-.08em 0 var(--yellow);
 }
+.wordCue {
+  display:inline; font:inherit; line-height:inherit; padding:0;
+  border-bottom:3px dotted #000;
+}
+.wordCue:hover {background:#000; color:#fff}
 #task {width:100%;display:grid;justify-items:center;gap:clamp(11px,2svh,24px)}
 .scene.done {margin-bottom:5svh}
 #instruction {text-align:center}
@@ -172,11 +211,23 @@ h1 img {width:.88em;height:.88em;vertical-align:bottom;margin-right:.12em}
 .choice.dark:hover {color:var(--yellow)}
 .choice:enabled:active,.replay:active {transform:translateY(3px)}
 .miss {text-decoration:line-through;text-decoration-thickness:.08em}
-#listen {min-height:44px;display:grid;place-items:start center}
-.replay {min-height:44px;font-size:clamp(1.45rem,calc(1.85 * var(--unit)),2.1rem);padding:.18em .48em;gap:.3em}
+#listen {
+  min-height:44px; display:flex; align-items:center; justify-content:center;
+  gap:16px; flex-wrap:wrap;
+}
+.replay {min-height:44px;font-size:clamp(1.45rem,calc(1.85 * var(--unit)),2.1rem);padding:.18em .48em;gap:.3em;border-radius:5px}
 .replay:hover {background:var(--yellow)}
+.replay.slow {font-size:clamp(1.25rem,calc(1.55 * var(--unit)),1.75rem);border:2px solid #000;padding:.16em .46em}
+.replay.slow.on {background:var(--yellow)}
+.replay.slow.suggest {box-shadow:0 3px 0 var(--yellow)}
 #timer {font-family:var(--mono);font-size:.72em}
-#notice {text-align:center;font-size:1.4rem;max-width:42em;font-family:var(--display);margin-top:.5rem}
+.meter {
+  display:inline-flex; align-items:flex-end; gap:3px; height:.72em; margin-left:.18em;
+}
+.meter i {
+  display:block; width:4px; height:28%; background:var(--yellow);
+}
+#notice {text-align:center;font-size:1.35rem;max-width:44em;font-family:var(--display);margin-top:.5rem}
 #notice:empty {display:none}
 @media (max-aspect-ratio: 4/3){
  .scene {width:min(83%,56svh,660px)}
@@ -189,31 +240,37 @@ h1 img {width:.88em;height:.88em;vertical-align:bottom;margin-right:.12em}
  .counter {font-size:.93rem;padding:5px 8px}
  .scene {width:min(96%,52svh)}
  #script,#actions {width:100%}
- #script {grid-template-columns:1fr;row-gap:.3rem;margin-block:1.3rem}
+ #script {grid-template-columns:1fr;row-gap:.3rem;margin-block:1.1rem}
  .who {justify-self:start;font-size:1.35rem;flex-direction:row-reverse}
  .who img {display:block;right:auto;left:calc(100% + .22em)}
  .who span {padding-left:0}
  .learner .who span,.active .who span {padding-inline:.24em}
- .turn+.turn .who {margin-top:.55rem}
- .english {font-size:clamp(1.53rem,5.5vw,2rem)}
- p:lang(ko) {font-size:.93rem;line-height:1.4}
- .choice {min-height:50px;font-size:1.48rem;padding:.26em .2em;gap:.16em;max-width:none}
- #actions {gap:9px}
+ .turn+.turn .who {margin-top:.5rem}
+ .english {font-size:clamp(1.5rem,5.3vw,1.95rem)}
+ p:lang(ko) {font-size:.92rem;line-height:1.4}
+ .choice {min-height:48px;font-size:1.45rem;padding:.24em .2em;gap:.16em;max-width:none}
+ #actions {gap:8px}
  .choice:only-child {font-size:1.7rem}
 }
 @media(max-width:540px){
- :root {--side:12px}
+ :root {--side:12px;--bar-h:54px}
+ main {padding:10px var(--side) 12px}
  .brand {font-size:1.24rem;max-width:5em;line-height:.85}
  .key {font-size:1.28rem}
  .counter {font-size:.8rem}
- .replay {font-size:1.33rem}
+ .scene {width:min(88%,36svh)}
+ #script {margin-block:.75rem}
+ .replay {font-size:1.28rem;min-height:38px}
+ .replay.slow {font-size:1.15rem}
  #actions:has(:nth-child(3)){flex-direction:column;width:min(100%,23rem)}
- #task {gap:12px}
- h1 {font-size:1.82rem}
+ #task {gap:9px}
+ h1 {font-size:1.72rem}
  dialog {padding:12px}
- .dialogHead h2 {font-size:1.75rem}
+ .dialogHead h2 {font-size:1.65rem}
  .dialogHead .menuBack {font-size:1.34rem}
- .row {font-size:1.55rem}
+ .row {font-size:1.48rem}
+ .dayGrid {grid-template-columns:repeat(5, 1fr);gap:4px}
+ .dayCell span {font-size:.62rem}
 }
 @media (min-width:741px) and (max-height:810px){
  main {padding-block:12px 10px}
@@ -234,4 +291,3 @@ h1 img {width:.88em;height:.88em;vertical-align:bottom;margin-right:.12em}
 @media (forced-colors:active) {
  button,.learner .who span,.highlight {border:2px solid ButtonText}
 }
-

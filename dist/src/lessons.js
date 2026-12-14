@@ -3,7 +3,7 @@ window.lessons = [
   {"topic":"Ready to debate","tile":2,"lines":[{"role":"teacher","en":"How’s everyone doing? Are you ready to debate?","ko":"다들 어때요? 토론할 준비 됐나요?"},{"role":"student","en":"I’m doing well, and I’ve prepared my arguments.","ko":"잘 지내요. 제 주장도 준비했어요."}]},
   {"topic":"Strong arguments","tile":3,"lines":[{"role":"teacher","en":"Let’s review. What makes an argument strong?","ko":"복습해 봐요. 무엇이 논증을 설득력 있게 만드나요?"},{"role":"student","en":"A strong argument has a clear claim and reliable evidence.","ko":"설득력 있는 논증에는 분명한 주장과 믿을 만한 근거가 있어요."}]},
   {"topic":"Fact or opinion","tile":4,"lines":[{"role":"teacher","en":"Look at this headline. Is it a fact or an opinion?","ko":"이 헤드라인을 보세요. 사실인가요, 의견인가요?"},{"role":"student","en":"It’s an opinion because it says “the best.”","ko":"“the best”라는 표현이 있으니 의견이에요."}]},
-  {"topic":"Homework","tile":5,"lines":[{"role":"teacher","en":"Today’s question is: should students have homework? What’s your first reaction?","ko":"오늘의 질문은 ’학생에게 숙제가 필요한가’예요. 처음 드는 생각은 어때요?"},{"role":"student","en":"My first reaction is yes, but I want to hear other views.","ko":"처음 드는 생각은 ’필요하다’예요. 하지만 다른 의견도 들어 보고 싶어요."}]},
+  {"topic":"Homework","tile":5,"lines":[{"role":"teacher","en":"Today’s question is: should students have homework? What’s your first reaction?","ko":"오늘의 질문은 ‘학생에게 숙제가 필요한가’예요. 처음 드는 생각은 어때요?"},{"role":"student","en":"My first reaction is yes, but I want to hear other views.","ko":"처음 드는 생각은 ‘필요하다’예요. 하지만 다른 의견도 들어 보고 싶어요."}]},
   {"topic":"Trees in cities","tile":6,"lines":[{"role":"teacher","en":"As you read, identify the author’s claim.","ko":"읽으면서 글쓴이의 주장을 찾아보세요."},{"role":"student","en":"The author claims that cities should plant more trees.","ko":"글쓴이는 도시에 나무를 더 심어야 한다고 주장해요."}]},
   {"topic":"Air pollution","tile":7,"lines":[{"role":"teacher","en":"Let’s analyze this source. Who wrote it, and why?","ko":"이 자료를 분석해 봐요. 누가, 왜 썼을까요?"},{"role":"student","en":"A scientist wrote it to warn people about air pollution.","ko":"한 과학자가 사람들에게 대기 오염을 경고하려고 썼어요."}]},
   {"topic":"Ratios and fractions","tile":8,"lines":[{"role":"teacher","en":"What’s the difference between a ratio and a fraction?","ko":"비와 분수는 어떻게 다른가요?"},{"role":"student","en":"A ratio compares two amounts, while a fraction shows part of a whole.","ko":"비는 두 양을 비교하고, 분수는 전체의 부분을 나타내요."}]},
@@ -49,4 +49,16 @@ window.lessons = [
   {"topic":"Claims and reasons","tile":48,"lines":[{"role":"student","en":"Could you clarify the difference between a claim and a reason?","ko":"주장과 이유의 차이를 명확히 설명해 주시겠어요?"},{"role":"teacher","en":"A claim is what you believe. A reason explains why you believe it.","ko":"주장은 내가 믿는 것이고, 이유는 그렇게 믿는 까닭을 설명해요."}]},
   {"topic":"Respectful disagreement","tile":49,"lines":[{"role":"student","en":"I’d like to respectfully disagree with that point.","ko":"그 점에 대해 정중하게 반대 의견을 말하고 싶어요."},{"role":"teacher","en":"Please do. Explain your evidence.","ko":"그렇게 하세요. 근거를 설명해 보세요."}]},
   {"topic":"Changing an answer","tile":50,"lines":[{"role":"student","en":"Can I change my answer after hearing the others?","ko":"다른 사람들의 의견을 듣고 답을 바꿔도 될까요?"},{"role":"teacher","en":"Absolutely. Good thinkers change their minds when the evidence is strong.","ko":"물론이죠. 생각이 깊은 사람은 근거가 확실하면 생각을 바꿔요."}]}
+];
+window.dayUnits = [
+  'Warm-up',
+  'Input',
+  'Practice',
+  'Practice',
+  'Practice & Output',
+  'Output',
+  'Output & Closure',
+  'Closure & Zoom',
+  'Zoom & Student-led',
+  'Student-led'
 ];

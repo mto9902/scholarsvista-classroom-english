@@ -1,30 +1,46 @@
 # ScholarsVista Classroom English
 
-An elementary English web app with 50 bilingual workbook conversations across 10 days. Every conversation has two voices, a chalkboard illustration and one listening question for each role.
+An elementary English web app with 50 bilingual Grade 6 workbook conversations across 10 days. Every conversation includes two distinct model voices, a matched chalkboard illustration, an adaptive listening fill-in-the-blank exercise, and local voice recording with automatic silence trimming.
 
 ## Try the lesson
 
-1. Look for **Student (you)**. A yellow blank marks the missing words. Press **Play conversation**. Both speakers play in the original order.
-2. Choose the words you heard. A wrong choice is crossed out and the other choices stay in place. **Replay conversation** always plays both lines. A correct choice completes the sentence and highlights the whole speaking part.
-3. To speak, press **Record my line**, allow the microphone and read the yellow line. Press **Stop**. Hear the full conversation with your voice in your role. Compare **Play my version** with **Play original conversation**. **Record again** replaces your last successful recording when a new take succeeds.
-4. Press **Next** to hear the following conversation. Recording is optional. A correct listening answer earns the check mark. Speech is never scored. Five checked conversations complete the day.
-5. Use **Menu** to switch roles, try a question again or pick a day. For a student-led question, choose **Day 9**, then **Slow down**. The student opens the final eight conversations.
-6. Both **Back** and browser Back go to the previous conversation. In a menu, Back moves up one level. Closing the menu returns to the exercise. Playback and answers stay on the current page. Navigating away stops sound and releases the microphone.
+1. Look for **Student (you)**. A yellow blank marks the missing words and the learner's Korean line starts tucked behind **Show Korean (`우리말 보기`)** so the listening task stays genuine. Press **Play conversation** (or toggle **Slow** for `0.82×` pitch-preserved audio).
+2. Choose the words you heard. A wrong choice is crossed out and automatically reveals the Korean clue so the learner never feels stuck. **Replay conversation** always plays both lines in order.
+3. To speak, press **Record my line**, allow the microphone, and read the yellow line. A live 3-bar level meter inside **Stop** confirms audio input. Press **Stop** to automatically trim leading/trailing dead air, level the mic volume, and hear the full conversation with your voice in your role. Where supported by the browser, passive on-device speech recognition confirms key phrases or gently underlines missed words so tapping them speaks each word slowly.
+4. Press **Next** to continue. Recording is optional and never negatively scored. Five completed conversations finish the day and invite the learner to **Review tricky** lines, **Be the teacher** (daily role swap), or start the next day.
+5. Use **Menu** to browse days by workbook unit (`Warm-up` through `Student-led`), switch roles, retry a set, or open the tucked-away **Parent / Teacher** readiness summary (10-day Student & Teacher matrix, tricky lines before Zoom class, clipboard export, and 2-tap progress reset). For a student-led question, choose **Day 9 · Zoom & Student-led → Slow down**.
 
 ## Run locally
 
-In the extracted `classroom` folder run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist` and open http://127.0.0.1:8000/ in a desktop browser. For other devices, host the contents of `dist` over HTTPS. No install, account, API key, external font service or database is needed for local use. The browser needs microphone permission to record.
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
 
-## Content and storage
+Open `http://127.0.0.1:8000/` in a desktop or mobile browser. For other devices, deploy `dist/` over HTTPS (included `vercel.json` serves `dist/` with zero build step). No backend, account, API key, external font service, or database is required.
 
-- Plain HTML, CSS and JavaScript. `dist/src/lessons.js` contains the original English, Korean, role order and picture IDs. `prompts.js` contains the 100 listening questions in matching line order. In each bank the first string is an exact span of that line. The other two are authored alternatives. The app shuffles all three on each fresh attempt.
-- `classroom.js` runs one exercise per history entry, tracks each role separately and renders the speaker, blank, choices, completed answer and recording controls. `sound.js` owns the audio player and recorder. Kokoro-82M v1.0 produced the model voices locally (af_heart and am_fenrir via kokoro-onnx). The 100 MP3 files use the set number and zero-based line position. No speech service is called.
-- The browser saves the current question, choice order, attempts, completion and selected role under `scholarsvista.g6.dialogues.v3`. The new challenges have their own progress, so older self-reported practice stays separate. No names or student accounts are collected.
-- Recording begins only after a button press and permission. A take stays in memory until it is replaced, the learner retries or leaves the question, or the page closes. Recording stops after 30 seconds at most. No voice upload or persistent recording storage.
-- The workbook supplies the dialogues. The listening questions and answer choices are practice material for this prototype. Recording can be repeated. The workbook's three spoken repetitions and picture-only recall are not enforced. See REFERENCES.md for the reference screens and ART.txt for the original illustration prompts. Asset licenses are included.
+## Architecture & audio pipeline
+
+- **Zero-dependency frontend**: Plain HTML, CSS, and JavaScript in `dist/src/`.
+  - `lessons.js`: Decoupled workbook content pack (50 bilingual exchanges, unit map, role order, chalkboard tile IDs). New grades (G1–G5) swap in as data + audio without changing app code.
+  - `prompts.js`: 100 role-specific listening gap choices (shuffled per fresh attempt).
+  - `sound.js`: Single-channel audio sequencer with `0.82×` pitch-preserved slow mode, Safari-safe `MediaRecorder` track release, live `AnalyserNode` voice meter, on-device Web Audio silence trimming + peak leveling (mono 16-bit WAV encoder), and optional non-blocking `SpeechRecognition`.
+  - `classroom.js`: Finite-state exercise flow, single-entry-per-conversation browser history, adaptive Korean scaffolding, struggle tracking (`tricky`), and Playdate-styled `<dialog>` navigation + Parent/Teacher summary.
+- **Bundled voices (`dist/assets/audio/`)**: 100 static MP3 clips (`01-0.mp3` through `50-1.mp3`) — teacher lines via Kokoro-82M (`af_heart`) and student lines via `en-US-AnaNeural` (`-12Hz`, reproducible via `scripts/generate-student-voices.py`).
+- **Privacy & local storage**: Progress (`solved`, `tricky`, slow preference) stays locally under `scholarsvista.g6.dialogues.v3`. Recordings stay strictly in browser memory and are revoked on navigation or tab close.
 
 ## Verification
 
-Install the test-only dependency with `npm install --no-save --package-lock=false jsdom@25` in this folder. Run `node tests/flow.cjs` to exercise both roles, all 100 questions and audio paths, playback substitutions, recording cancellation, permission errors, navigation and saved progress.
+Install the test-only dependency and run the automated flow suite (Node 20+):
 
-For the browser audio check, serve the project root with `python3 -m http.server 8001 --bind 127.0.0.1`. Visit http://127.0.0.1:8001/tests/audio.html and choose **Run audio test**. It feeds a synthetic tone to the browser's recorder without using the hardware microphone. Only `dist` is deployed.
+```bash
+npm install --no-save --package-lock=false jsdom@25
+node tests/flow.cjs
+```
+
+For the live browser Web Audio & recording integration test:
+
+```bash
+python3 -m http.server 8001 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8001/tests/audio.html` and click **Run audio test**. It feeds a synthetic silence-padded tone through `MediaRecorder`, `AnalyserNode`, the silence trimmer, WAV encoder, and `0.82×` audio player without requiring a physical microphone.

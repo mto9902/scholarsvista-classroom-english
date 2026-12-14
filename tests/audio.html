@@ -2,8 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>Classroom audio integration test</title>
-<h1>Recording and playback test</h1>
-<p>The test supplies an audio tone in place of a microphone. No device is used.</p>
+<h1>Recording, DSP trimming, and playback test</h1>
+<p>The test supplies a synthetic tone with leading/trailing silence in place of a microphone. No device is used.</p>
 <button id="run">Run audio test</button>
 <pre id="log"></pre>
 <script src="../dist/src/sound.js"></script>
@@ -15,35 +15,56 @@ document.getElementById('run').onclick=async function() {
   this.disabled=true;
   const sound=new Sound(), mic=new Microphone();
   const ctx = new AudioContext();
-  const source=ctx.createOscillator(), sink=ctx.createMediaStreamDestination();
+  const source=ctx.createOscillator(), gain=ctx.createGain(), sink=ctx.createMediaStreamDestination();
   source.frequency.value=330;
-  source.connect(sink);
+  gain.gain.value=0;
+  source.connect(gain);
+  gain.connect(sink);
   source.start();
+  let meterSawAudio = false;
   try {
     await ctx.resume();
-    // Confine the stub to this test page. The MediaRecorder, audio codec and player are real.
+    // Confine the stub to this test page. The MediaRecorder, AnalyserNode, WAV encoder and player are real.
     Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>sink.stream},configurable:true});
     const take = new Promise((resolve,reject)=>mic.request({
-      start:()=>setTimeout(()=>mic.stop(),1150),tick:()=>{},ready:resolve,failed:reject
+      start:async()=>{
+        // 500ms leading silence -> 800ms audible tone -> 500ms trailing silence (~1.8s raw)
+        await wait(500);
+        gain.gain.value=0.18;
+        await wait(800);
+        gain.gain.value=0;
+        await wait(500);
+        mic.stop();
+      },
+      tick:()=>{},
+      level:(norm)=>{ if(norm>0.1) meterSawAudio=true; },
+      ready:resolve,
+      failed:reject,
+      recognize:false
     }));
-    await take;
+    const meta = await take;
     check(mic.url.startsWith('blob:'),'MediaRecorder produced a local recording');
-    check(sink.stream.getTracks().every(t=>t.readyState==='ended'),'Input tracks stopped');
+    check(meterSawAudio,'AnalyserNode live mic meter detected audio energy');
+    check(sink.stream.getTracks().every(t=>t.readyState==='ended'),'Input tracks stopped cleanly in onstop');
     const bytes=await (await fetch(mic.url)).arrayBuffer();
     const decoded=await ctx.decodeAudioData(bytes);
-    check(decoded.duration>.8&&decoded.duration<3&&decoded.getChannelData(0).some(x=>x>.01),'Recorded sound is audible');
+    const ch=decoded.getChannelData(0);
+    let peak=0; for(let i=0;i<ch.length;i++) peak=Math.max(peak,Math.abs(ch[i]));
+    check(decoded.duration>.7 && decoded.duration<1.55 && meta.trimmed,'Web Audio DSP trimmed leading/trailing dead air ('+decoded.duration.toFixed(2)+'s)');
+    check(peak>0.5,'Volume leveling normalized quiet input (peak '+peak.toFixed(2)+')');
     const seen=[];
     sound.player.volume=0;
+    sound.setRate(0.82);
     await new Promise((resolve,reject)=>sound.sequence([{url:mic.url,user:true},{url:'../dist/assets/audio/01-1.mp3'}],
       item=>seen.push(item.user?'recording':'model'),resolve,()=>reject(Error('Playback failure'))));
-    check(seen.join(' ')==='recording model','Recording and example played in sequence');
+    check(seen.join(' ')==='recording model','Recording and example played in sequence at 0.82x slow mode');
     mic.discard();check(!mic.url,'Take discarded');
     navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Off','NotAllowedError')};
-    const message=await new Promise(failed=>mic.request({failed}));
+    const message=await new Promise(failed=>mic.request({failed,recognize:false}));
     check(message.includes('without recording'),'Denied permission offers a fallback');
     const second=ctx.createMediaStreamDestination();
     navigator.mediaDevices.getUserMedia=async()=>{await wait(100);return second.stream};
-    const pending=mic.request({failed:msg=>log('FAIL '+msg)});
+    const pending=mic.request({failed:msg=>log('FAIL '+msg),recognize:false});
     mic.discard();await pending;
     check(second.stream.getTracks().every(t=>t.readyState==='ended'),'Cancelled permission request releases late stream');
     log('Audio tests complete.');
