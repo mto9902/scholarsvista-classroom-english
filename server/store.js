@@ -171,7 +171,7 @@ function createInitialData() {
       {
         id: 'u-admin-1',
         username: 'admin',
-        displayName: 'Ms. Song',
+        displayName: 'Mr. Park',
         role: 'admin',
         passwordHash: hashPassword('admin123', 'sv-admin-salt-v2')
       }
