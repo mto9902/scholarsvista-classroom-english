@@ -12,7 +12,7 @@ import { api } from './api/client';
 import { Microphone, Sound } from './audio/sound';
 import { HeaderBar } from './components/HeaderBar';
 import { LoginScreen } from './components/LoginScreen';
-import { HomeBoard } from './components/HomeBoard';
+import { HomeBoard, getNextStudyTarget } from './components/HomeBoard';
 import { ExerciseStage } from './components/ExerciseStage';
 import { Phrasebook } from './components/Phrasebook';
 import { MenuDialog } from './components/MenuDialog';
@@ -48,6 +48,10 @@ export function App() {
   const [view, setView] = useState<AppView>('home');
   const [lessonIndex, setLessonIndex] = useState(0);
   const [role, setRole] = useState<Role>('student');
+  const [lastSolvedDay, setLastSolvedDay] = useState<Record<Role, number | null>>({
+    student: null,
+    teacher: null
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [mediaResetNonce, setMediaResetNonce] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -65,6 +69,7 @@ export function App() {
         ? progRes.progress.activeCourseId
         : courseRes.courses[0]?.id || '';
     setActiveCourseId(preferredId);
+    setLastSolvedDay({ student: null, teacher: null });
     setView(signedInUser.role === 'admin' ? 'admin' : 'home');
     setLessonIndex(0);
     setMenuOpen(false);
@@ -105,15 +110,18 @@ export function App() {
   // Preload upcoming MP3 pair when viewing Home so first click on Listen is instant
   useEffect(() => {
     if (view !== 'home' || !activeCourse || activeCourse.lessons.length === 0) return;
-    const solvedSet = new Set(courseProgress.solved[role]);
-    const idx = Math.max(0, activeCourse.lessons.findIndex(l => !solvedSet.has(l.id)));
+    const { lessonIndex: idx } = getNextStudyTarget(
+      activeCourse.lessons,
+      courseProgress.solved[role],
+      lastSolvedDay[role]
+    );
     const cur = activeCourse.lessons[idx];
     const nxt = activeCourse.lessons[(idx + 1) % activeCourse.lessons.length];
     soundRef.current?.preload([
       cur?.lines[0]?.audioUrl, cur?.lines[1]?.audioUrl,
       nxt?.lines[0]?.audioUrl, nxt?.lines[1]?.audioUrl
     ]);
-  }, [view, activeCourse, courseProgress, role]);
+  }, [view, activeCourse, courseProgress, role, lastSolvedDay]);
 
   function goHome() {
     soundRef.current?.stop();
@@ -144,21 +152,22 @@ export function App() {
     setCourses([]);
     setProgress(EMPTY_USER_PROGRESS);
     setActiveCourseId('');
+    setLastSolvedDay({ student: null, teacher: null });
     setView('home');
   }
 
   function handleSelectCourse(courseId: string) {
     setActiveCourseId(courseId);
     setLessonIndex(0);
+    setLastSolvedDay({ student: null, teacher: null });
     setView('home');
     void api.savePreferences({ activeCourseId: courseId }).then(r => setProgress(r.progress)).catch(() => {});
   }
 
   function handleContinueHome() {
     if (!activeCourse || activeCourse.lessons.length === 0) return;
-    const solvedSet = new Set(courseProgress.solved[role]);
-    const nextIdx = activeCourse.lessons.findIndex(l => !solvedSet.has(l.id));
-    setLessonIndex(nextIdx >= 0 ? nextIdx : 0);
+    const target = getNextStudyTarget(activeCourse.lessons, courseProgress.solved[role], lastSolvedDay[role]);
+    setLessonIndex(target.lessonIndex);
     setView('choose');
   }
 
@@ -174,6 +183,10 @@ export function App() {
 
   function handleSolve(lessonId: string, struggled: boolean) {
     if (!activeCourse) return;
+    const solvedIdx = activeCourse.lessons.findIndex(l => l.id === lessonId);
+    if (solvedIdx >= 0) {
+      setLastSolvedDay(prev => ({ ...prev, [role]: Math.floor(solvedIdx / DAY_SIZE) }));
+    }
     const cur = progress.courses[activeCourse.id] || EMPTY_COURSE_PROGRESS;
     const nextSolved = new Set(cur.solved[role]);
     nextSolved.add(lessonId);
@@ -237,6 +250,7 @@ export function App() {
       return { ...prev, slow: false, courses: nextCourses };
     });
     soundRef.current?.setRate(1);
+    setLastSolvedDay({ student: null, teacher: null });
     setRole('student');
     setView('home');
     void api.resetProgress(activeCourse.id).then(res => setProgress(res.progress)).catch(() => {});
@@ -406,6 +420,7 @@ export function App() {
             course={activeCourse}
             role={role}
             progress={courseProgress}
+            lastSolvedDay={lastSolvedDay[role]}
             onSelectCourse={handleSelectCourse}
             onRoleChange={setRole}
             onContinue={handleContinueHome}

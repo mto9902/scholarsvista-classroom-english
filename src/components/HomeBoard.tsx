@@ -21,11 +21,117 @@ function majorityUnit(lessons: Course['lessons'], dayIdx: number): string {
   return best;
 }
 
+export interface StudyTarget {
+  dayIndex: number;
+  lessonIndex: number;
+  dayDone: number;
+  allDone: boolean;
+}
+
+export function getNextStudyTarget(
+  lessons: Course['lessons'],
+  solvedIds: string[],
+  lastSolvedDay: number | null = null
+): StudyTarget {
+  const totalCount = lessons.length;
+  if (totalCount === 0) {
+    return { dayIndex: 0, lessonIndex: 0, dayDone: 0, allDone: false };
+  }
+
+  const solvedSet = new Set(solvedIds);
+  const daysCount = Math.max(1, Math.ceil(totalCount / DAY_SIZE));
+  const dayStats = Array.from({ length: daysCount }, (_, d) => {
+    const start = d * DAY_SIZE;
+    const slice = lessons.slice(start, start + DAY_SIZE);
+    const done = slice.filter(l => solvedSet.has(l.id)).length;
+    const firstUnsolvedOffset = slice.findIndex(l => !solvedSet.has(l.id));
+    return {
+      dayIndex: d,
+      start,
+      len: slice.length,
+      done,
+      complete: slice.length > 0 && done === slice.length,
+      inProgress: done > 0 && done < slice.length,
+      nextLessonIndex: firstUnsolvedOffset >= 0 ? start + firstUnsolvedOffset : start
+    };
+  });
+
+  const totalDone = dayStats.reduce((sum, s) => sum + s.done, 0);
+  if (totalDone === 0) {
+    return { dayIndex: 0, lessonIndex: 0, dayDone: 0, allDone: false };
+  }
+  if (totalDone >= totalCount) {
+    return { dayIndex: 0, lessonIndex: 0, dayDone: dayStats[0].done, allDone: true };
+  }
+
+  const pickForwardFrom = (anchorDay: number) => {
+    for (let offset = 1; offset <= daysCount; offset++) {
+      const candidate = dayStats[(anchorDay + offset) % daysCount];
+      if (!candidate.complete) {
+        return {
+          dayIndex: candidate.dayIndex,
+          lessonIndex: candidate.nextLessonIndex,
+          dayDone: candidate.done,
+          allDone: false
+        };
+      }
+    }
+    return { dayIndex: 0, lessonIndex: 0, dayDone: dayStats[0].done, allDone: true };
+  };
+
+  if (lastSolvedDay !== null && lastSolvedDay >= 0 && lastSolvedDay < daysCount) {
+    const recent = dayStats[lastSolvedDay];
+    if (recent.inProgress) {
+      return {
+        dayIndex: recent.dayIndex,
+        lessonIndex: recent.nextLessonIndex,
+        dayDone: recent.done,
+        allDone: false
+      };
+    }
+    if (recent.complete) {
+      return pickForwardFrom(lastSolvedDay);
+    }
+  }
+
+  // Fallback (e.g. after reload): prefer the latest in-progress day, otherwise advance after the highest completed day.
+  for (let d = daysCount - 1; d >= 0; d--) {
+    if (dayStats[d].inProgress) {
+      return {
+        dayIndex: d,
+        lessonIndex: dayStats[d].nextLessonIndex,
+        dayDone: dayStats[d].done,
+        allDone: false
+      };
+    }
+  }
+
+  let highestCompleted = -1;
+  for (let d = daysCount - 1; d >= 0; d--) {
+    if (dayStats[d].complete) {
+      highestCompleted = d;
+      break;
+    }
+  }
+  if (highestCompleted >= 0) {
+    return pickForwardFrom(highestCompleted);
+  }
+
+  const firstOpen = dayStats.find(s => !s.complete) || dayStats[0];
+  return {
+    dayIndex: firstOpen.dayIndex,
+    lessonIndex: firstOpen.nextLessonIndex,
+    dayDone: firstOpen.done,
+    allDone: false
+  };
+}
+
 interface HomeBoardProps {
   courses: Course[];
   course: Course;
   role: Role;
   progress: CourseProgress;
+  lastSolvedDay: number | null;
   onSelectCourse: (courseId: string) => void;
   onRoleChange: (role: Role) => void;
   onContinue: () => void;
@@ -37,6 +143,7 @@ export function HomeBoard({
   course,
   role,
   progress,
+  lastSolvedDay,
   onSelectCourse,
   onRoleChange,
   onContinue,
@@ -46,19 +153,19 @@ export function HomeBoard({
   const solvedSet = new Set(progress.solved[role]);
   const doneCount = lessons.filter(l => solvedSet.has(l.id)).length;
   const totalCount = lessons.length;
-  const nextIndex = Math.max(0, lessons.findIndex(l => !solvedSet.has(l.id)));
-  const activeDay = Math.floor(nextIndex / DAY_SIZE);
+  const target = getNextStudyTarget(lessons, progress.solved[role], lastSolvedDay);
+  const activeDay = target.dayIndex;
   const daysCount = Math.max(1, Math.ceil(totalCount / DAY_SIZE));
 
-  const targetTile = lessons[nextIndex]?.tile || 1;
+  const targetTile = lessons[target.lessonIndex]?.tile || 1;
   const headline = totalCount > 0 && doneCount === totalCount
     ? `All ${totalCount} done!`
     : `${doneCount} of ${totalCount} done`;
-  const ctaLabel = doneCount === 0
-    ? 'Start Day 1'
-    : doneCount === totalCount
-      ? 'Practice Day 1'
-      : `Continue Day ${activeDay + 1}`;
+  const ctaLabel = target.allDone
+    ? 'Practice Day 1'
+    : target.dayDone > 0
+      ? `Continue Day ${activeDay + 1}`
+      : `Start Day ${activeDay + 1}`;
 
   return (
     <section id="home" className="home" aria-label="Study plan">

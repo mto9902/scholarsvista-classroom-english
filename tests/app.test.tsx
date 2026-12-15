@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../src/App';
+import { getNextStudyTarget } from '../src/components/HomeBoard';
 import { Store } from '../server/store.js';
 import { verifyPassword } from '../server/auth.js';
 import { G6_COURSE } from '../server/data/g6Seed.js';
@@ -399,5 +400,65 @@ describe('React Full-Stack App — Student UX, Audio/Mic Edge Cases & Admin CRUD
     // Sign out cleanly
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('advances Home CTA to Continue Day 4 mid-day and Start Day 5 after finishing Day 4 out of order', async () => {
+    const lessons = G6_COURSE.lessons;
+    const day4Ids = lessons.slice(15, 20).map(l => l.id);
+    const day10Ids = lessons.slice(45, 50).map(l => l.id);
+
+    // Pure target logic checks (in-session and reload fallback)
+    expect(getNextStudyTarget(lessons, [], null)).toEqual({ dayIndex: 0, lessonIndex: 0, dayDone: 0, allDone: false });
+    expect(getNextStudyTarget(lessons, day4Ids.slice(0, 2), null)).toEqual({ dayIndex: 3, lessonIndex: 17, dayDone: 2, allDone: false });
+    expect(getNextStudyTarget(lessons, day4Ids, 3)).toEqual({ dayIndex: 4, lessonIndex: 20, dayDone: 0, allDone: false });
+    expect(getNextStudyTarget(lessons, day4Ids, null)).toEqual({ dayIndex: 4, lessonIndex: 20, dayDone: 0, allDone: false });
+    expect(getNextStudyTarget(lessons, day10Ids, 9)).toEqual({ dayIndex: 0, lessonIndex: 0, dayDone: 0, allDone: false });
+    expect(getNextStudyTarget(lessons, lessons.map(l => l.id), 9).allDone).toBe(true);
+
+    // End-to-end UI flow: jump to Day 4, solve 2 -> Continue Day 4; finish Day 4 -> Start Day 5
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Student demo' }));
+    expect(await screen.findByRole('button', { name: /Start Day 1/i })).toBeInTheDocument();
+
+    const solveCurrentStudentLine = (lessonIdx: number) => {
+      const lesson = lessons[lessonIdx];
+      const studentPart = lesson.lines[0].role === 'student' ? 0 : 1;
+      fireEvent.click(screen.getByRole('button', { name: lesson.prompts[studentPart][0] }));
+    };
+
+    // Click Day 4 card and finish 2 of 5 sets
+    fireEvent.click(document.querySelectorAll('.stampCard')[3]);
+    solveCurrentStudentLine(15);
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+    solveCurrentStudentLine(16);
+
+    // Return Home -> must highlight Day 4 and show "Continue Day 4"
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(await screen.findByRole('heading', { name: '2 of 50 done' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue Day 4/i })).toBeInTheDocument();
+    expect(document.querySelectorAll('.stampCard')[3]).toHaveClass('current');
+    expect(document.querySelectorAll('.stampCard')[0]).not.toHaveClass('current');
+
+    // Click "Continue Day 4" -> resumes directly at Day 4 · 3 / 5 and finish remaining 3 sets
+    fireEvent.click(screen.getByRole('button', { name: /Continue Day 4/i }));
+    expect(screen.getByText('Day 4 · 3 / 5')).toBeInTheDocument();
+    solveCurrentStudentLine(17);
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+    solveCurrentStudentLine(18);
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+    solveCurrentStudentLine(19);
+    fireEvent.click(screen.getByRole('button', { name: /Finish day/i }));
+    expect(await screen.findByRole('heading', { name: 'Day 4 complete!' })).toBeInTheDocument();
+
+    // Return Home -> Day 4 is yellow (.done), CTA says "Start Day 5", Day 5 is highlighted (.current)
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(await screen.findByRole('heading', { name: '5 of 50 done' })).toBeInTheDocument();
+    expect(document.querySelectorAll('.stampCard')[3]).toHaveClass('done');
+    expect(document.querySelectorAll('.stampCard')[4]).toHaveClass('current');
+    expect(screen.getByRole('button', { name: /Start Day 5/i })).toBeInTheDocument();
+
+    // Clicking "Start Day 5" opens Day 5 · 1 / 5
+    fireEvent.click(screen.getByRole('button', { name: /Start Day 5/i }));
+    expect(screen.getByText('Day 5 · 1 / 5')).toBeInTheDocument();
   });
 });
