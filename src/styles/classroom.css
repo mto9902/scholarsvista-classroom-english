@@ -66,6 +66,7 @@ header {
 .key img {width:.79em;height:.79em}
 .key.homeKey {padding-right:.48em}
 .key.homeKey img {width:.7em}
+.key.phraseKey {padding:0 .48em}
 .key.adminKey {font-size:clamp(1.22rem, calc(1.55 * var(--unit)), 1.65rem); padding:0 .55em}
 .key:hover {box-shadow:var(--edge) var(--edge) 0 rgba(0,0,0,.3)}
 .key:active {box-shadow:none;transform:translate(var(--edge),var(--edge))}
@@ -320,7 +321,86 @@ dialog {
   width:min(540px,94vw); padding:18px; color:black; background:white;
   border:var(--line) solid black;border-radius:var(--radius);max-height:90svh;
 }
+dialog:focus {outline:none}
 dialog::backdrop {background:rgba(0,0,0,.38)}
+
+/* Option 1 Phrasebook: Unit-grouped dialogue & key-phrase list */
+main.phraseMain {
+  justify-content:flex-start;
+  padding-top:clamp(20px, 3.5svh, 40px);
+  padding-bottom:48px;
+}
+.phraseWrap {
+  width:min(100%, 920px);
+  display:flex; flex-direction:column; gap:20px;
+}
+.phraseHead {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  gap:14px; flex-wrap:wrap;
+  border-bottom:3px solid #000; padding-bottom:14px;
+}
+.phraseHead h1 {font-size:clamp(2.1rem, calc(2.9 * var(--unit)), 3.1rem); line-height:1}
+.phraseHead p[lang="ko"] {
+  margin-top:4px;
+  font:700 clamp(.9rem, calc(1.08 * var(--unit)), 1.12rem)/1.35 Galmuri11,sans-serif;
+}
+.phraseEmpty {
+  border:3px dashed #000; border-radius:var(--radius);
+  padding:28px 18px; text-align:center;
+}
+.phraseEmpty p {font-size:1.55rem}
+.phraseEmpty p[lang="ko"] {
+  margin-top:6px; font:700 .95rem/1.45 Galmuri11,sans-serif;
+}
+.phraseGroup {
+  display:flex; flex-direction:column; gap:12px;
+}
+.phraseUnit {
+  font-size:clamp(1.7rem, calc(2.15 * var(--unit)), 2.25rem);
+  line-height:1.05; margin-top:4px;
+}
+.phraseList {
+  display:flex; flex-direction:column; gap:12px;
+}
+.phraseCard {
+  border:3px solid #000; border-radius:var(--radius);
+  padding:16px 18px; background:#fff;
+  display:flex; align-items:center; justify-content:space-between;
+  gap:18px;
+}
+.phraseBody {
+  min-width:0; flex:1;
+  display:flex; flex-direction:column; gap:6px;
+}
+.phraseTopic {
+  font:400 .86rem/1.2 var(--mono); color:#333;
+}
+.phraseEn {
+  font-size:clamp(1.42rem, calc(1.78 * var(--unit)), 1.9rem);
+  line-height:1.18; text-wrap:pretty;
+}
+.phraseMark {
+  background:var(--yellow); color:#000; padding:0 .16em;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+.phraseKo {
+  margin-top:2px;
+  font:700 clamp(.88rem, calc(1.02 * var(--unit)), 1.05rem)/1.45 Galmuri11,sans-serif;
+  color:#222;
+}
+.phraseActions {
+  display:flex; align-items:center; gap:8px; flex:none;
+}
+.phraseBtn {
+  min-height:44px; padding:0 .82em;
+  border:2.5px solid #000; border-radius:var(--radius);
+  background:#fff; color:#000; font-size:1.3rem; white-space:nowrap;
+}
+.phraseBtn.listenAction {min-width:5.4em}
+.phraseBtn:not(.dark):hover {background:var(--yellow)}
+.phraseBtn.dark {background:#000; color:#fff}
+.phraseBtn.dark:hover {color:var(--yellow)}
+.phraseBtn:active {transform:translateY(2px)}
 .dialogHead {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:5px;margin-bottom:10px}
 .dialogHead h2 {font-size:2.2rem;text-align:center}
 .dialogHead button {justify-self:end;width:44px;height:44px;flex:none;font-size:2.25rem}
@@ -335,33 +415,6 @@ dialog::backdrop {background:rgba(0,0,0,.38)}
 .row img {height:24px;width:24px}
 .row.current {box-shadow:inset 0 0 0 2px black}
 
-/* Parent / Teacher summary sheet inside Playdate dialog */
-.reportTotals {
-  display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;
-}
-.reportTotals > div {
-  border:2px solid #000; border-radius:6px; padding:8px 12px;
-  display:flex; justify-content:space-between; align-items:baseline;
-}
-.reportTotals b {font-weight:400; font-size:1.55rem}
-.reportTotals span {font:400 1.05rem/1 var(--mono)}
-.dayGrid {
-  display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-bottom:14px;
-}
-.dayCell {
-  border:2px solid #000; border-radius:5px; padding:5px 4px; text-align:center;
-  display:flex; flex-direction:column; gap:2px;
-}
-.dayCell.done {background:var(--yellow)}
-.dayCell b {font-weight:400; font-size:1.25rem; line-height:1}
-.dayCell span {font:400 .72rem/1.1 var(--mono); white-space:nowrap}
-.reportLabel {
-  font-size:1.45rem; border-bottom:2px solid #000; padding-bottom:4px; margin-bottom:6px;
-}
-.reportEmpty {
-  font:700 .9rem/1.45 Galmuri11,sans-serif; padding:6px 2px 10px; color:#333;
-}
-.reportList {margin-bottom:10px}
 .reportActions {border-top:2px solid #000; padding-top:8px; margin-top:6px}
 
 /* Fixed, calm spatial slots: illustration, transcript, Listen bar, prompt, actions. */
@@ -493,14 +546,18 @@ h1 img {width:.86em;height:.86em;vertical-align:bottom;margin-right:.12em}
  .homeControls {justify-content:space-between}
  .stampGrid {grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px}
  .adminFormGrid, .editorRow3, .editorRow2 {grid-template-columns:1fr}
+ .phraseCard {flex-direction:column;align-items:stretch;gap:12px;padding:14px}
+ .phraseActions {justify-content:flex-start}
 }
 @media(max-width:540px){
  :root {--side:12px;--bar-h:54px}
  main {padding:8px var(--side) 10px}
- .brand {font-size:1.22rem;max-width:6em;line-height:.88;white-space:normal}
- .key {font-size:1.2rem;padding:0 .3em}
- .key.adminKey {font-size:1.05rem;padding:0 .4em}
- .counter {font-size:.8rem}
+ .brand {font-size:1.18rem;max-width:5.8em;line-height:.88;white-space:normal}
+ .tools {gap:6px}
+ .key {font-size:1.1rem;padding:0 .32em;min-width:0;min-height:40px;height:38px}
+ .key.phraseKey img {display:none}
+ .key.adminKey {font-size:1.02rem;padding:0 .38em}
+ .counter {font-size:.78rem;min-width:3.8em;padding:4px 7px}
  .scene:not(.compact) {width:min(84%,32svh)}
  .scene.compact {width:112px}
  .home {gap:12px}
@@ -529,8 +586,6 @@ h1 img {width:.86em;height:.86em;vertical-align:bottom;margin-right:.12em}
  .dialogHead h2 {font-size:1.65rem}
  .dialogHead .menuBack {font-size:1.34rem}
  .row {font-size:1.48rem}
- .dayGrid {grid-template-columns:repeat(5, 1fr);gap:4px}
- .dayCell span {font-size:.62rem}
 }
 @media (min-width:741px) and (max-height:810px){
  main {padding-block:10px 8px}

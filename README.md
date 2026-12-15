@@ -6,7 +6,7 @@ A full-stack elementary English practice web app built with **React 19 + TypeScr
 
 | Role | Username | Password | Access |
 |---|---|---|---|
-| **Student** | `student` | `student123` | 10-Day Stamp Board, listening-gap exercises, local voice recording, server-synced progress |
+| **Student** | `student` | `student123` | 10-Day Stamp Board, Unit-grouped Phrasebook (`All` / `Tricky`), listening-gap exercises, local voice recording, server-synced progress |
 | **Admin** | `admin` | `admin123` | Course manager (add / edit / delete courses & dialogues), live student completion counts, 1-click Student preview |
 
 *(Both accounts are also available as 1-click demo buttons on the Sign-In screen.)*
@@ -34,9 +34,10 @@ Open `http://127.0.0.1:3001/`. On Vercel, `vercel.json` builds the Vite frontend
 
 - **Frontend (`src/` — React 19 + TypeScript + Vite)**:
   - `src/components/LoginScreen.tsx`: Clean Playdate-styled sign-in form with 1-click demo accounts.
-  - `src/components/HomeBoard.tsx`: Minimal 10-Day Stamp Board (`Day 1`–`Day 10`, five stamp dots per day, yellow completed cards), `Student | Teacher` role switcher, and automatic course switcher when multiple courses exist.
+  - `src/components/HomeBoard.tsx`: Minimal 10-Day Stamp Board (`Day 1`–`Day 10`, five stamp dots per day, yellow completed cards), `Student | Teacher` role switcher, `Phrases` quick-jump key, and automatic course switcher when multiple courses exist.
+  - `src/components/Phrasebook.tsx`: Unit-grouped dialogue & key-phrase reference (`Unit 1 · Warm-up` through `Unit 7 · Student-led`) with yellow-highlighted target expressions, `All (50)` | `Tricky (N)` filter, 1-tap `Listen` / `Stop` playback, and `Practice ›` jump.
   - `src/components/ExerciseStage.tsx`: Always-visible English + Korean lines, stationary `Listen` / `Pause` / `Resume` bar, two calm action phases (`Fill the blank` → `Record / Next`), live 3-bar mic meter, `Cancel` safety, and solo `1.0×` voice playback after Stop.
-  - `src/components/MenuDialog.tsx`: Native Playdate `<dialog>` for topic browsing, `Slow audio (0.8×)`, `Parent / Teacher` readiness summary (`Copy note`, 2-tap `Reset progress`), Admin jump, and `Sign out`.
+  - `src/components/MenuDialog.tsx`: Simplified flat Playdate `<dialog>` with zero nested sub-menus — `Home` (when away from Home), `Phrasebook`, `Slow audio (0.8×)`, `Try this one again`, 2-tap `Reset progress`, `Admin panel` (admin only), and `Sign out`, paired with a persistent `‹ Home` key in the top bar on every non-Home screen.
   - `src/components/AdminPanel.tsx`: Zero-clutter course manager — list courses with live student completion, `+ New course` (pre-filled starter dialogue), inline expandable dialogue editor, and 2-tap `Confirm delete`.
   - `src/audio/sound.ts`: Framework-agnostic `Sound` (in-memory MP3 `Blob` preloader, explicit per-clip rate, local TTS fallback for newly authored admin dialogues) and `Microphone` (`AnalyserNode` meter, Safari-safe `onstop` track release, timeout-guarded 16-bit WAV silence trimmer + volume leveler).
 - **Backend (`server/` + `api/index.js` — Node.js + Express)**:

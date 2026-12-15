@@ -14,6 +14,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { LoginScreen } from './components/LoginScreen';
 import { HomeBoard } from './components/HomeBoard';
 import { ExerciseStage } from './components/ExerciseStage';
+import { Phrasebook } from './components/Phrasebook';
 import { MenuDialog } from './components/MenuDialog';
 import { AdminPanel } from './components/AdminPanel';
 
@@ -30,6 +31,8 @@ const EMPTY_USER_PROGRESS: UserProgress = {
   courses: {}
 };
 
+type AppView = 'admin' | 'home' | 'phrasebook' | 'choose' | 'correct' | 'finish';
+
 export function App() {
   const soundRef = useRef<Sound | null>(null);
   const micRef = useRef<Microphone | null>(null);
@@ -42,7 +45,7 @@ export function App() {
   const [studentSummary, setStudentSummary] = useState<Record<string, StudentCourseSummary>>({});
   const [progress, setProgress] = useState<UserProgress>(EMPTY_USER_PROGRESS);
   const [activeCourseId, setActiveCourseId] = useState('');
-  const [view, setView] = useState<'admin' | 'home' | 'choose' | 'correct' | 'finish'>('home');
+  const [view, setView] = useState<AppView>('home');
   const [lessonIndex, setLessonIndex] = useState(0);
   const [role, setRole] = useState<Role>('student');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -111,6 +114,20 @@ export function App() {
       nxt?.lines[0]?.audioUrl, nxt?.lines[1]?.audioUrl
     ]);
   }, [view, activeCourse, courseProgress, role]);
+
+  function goHome() {
+    soundRef.current?.stop();
+    micRef.current?.discard();
+    setMenuOpen(false);
+    setView('home');
+  }
+
+  function goPhrasebook() {
+    soundRef.current?.stop();
+    micRef.current?.discard();
+    setMenuOpen(false);
+    setView('phrasebook');
+  }
 
   async function handleLogin(username: string, password: string) {
     const { user: signedIn } = await api.login(username, password);
@@ -332,6 +349,7 @@ export function App() {
   }
 
   const isHome = view === 'home';
+  const isPhrasebook = view === 'phrasebook';
   const doneCount = activeCourse.lessons.filter(l => courseProgress.solved[role].includes(l.id)).length;
   const safeIndex = Math.min(lessonIndex, Math.max(0, activeCourse.lessons.length - 1));
   const currentDay = Math.floor(safeIndex / DAY_SIZE);
@@ -340,16 +358,7 @@ export function App() {
   const leftBar = isHome ? (
     <span className="brand">{activeCourse.title}</span>
   ) : (
-    <button
-      type="button"
-      className="key homeKey"
-      data-act="home"
-      onClick={() => {
-        soundRef.current?.stop();
-        micRef.current?.discard();
-        setView('home');
-      }}
-    >
+    <button type="button" className="key homeKey" data-act="home" onClick={goHome}>
       <img alt="" src="/assets/icons/chevron-left.svg" />
       Home
     </button>
@@ -357,7 +366,9 @@ export function App() {
 
   const centerBar = isHome
     ? `${doneCount} / ${activeCourse.lessons.length}`
-    : `Day ${currentDay + 1}${view === 'finish' ? '' : ` · ${(safeIndex % DAY_SIZE) + 1} / ${dayLen}`}`;
+    : isPhrasebook
+      ? 'Phrasebook'
+      : `Day ${currentDay + 1}${view === 'finish' ? '' : ` · ${(safeIndex % DAY_SIZE) + 1} / ${dayLen}`}`;
 
   return (
     <>
@@ -365,22 +376,30 @@ export function App() {
         left={leftBar}
         center={centerBar}
         right={
-          <button
-            type="button"
-            className="key"
-            data-act="menu"
-            onClick={() => {
-              setMediaResetNonce(n => n + 1);
-              setMenuOpen(true);
-            }}
-          >
-            <img alt="" src="/assets/icons/menu.svg" />
-            Menu
-          </button>
+          <>
+            {isHome && (
+              <button type="button" className="key phraseKey" data-act="phrasebook" onClick={goPhrasebook}>
+                <img alt="" src="/assets/icons/book-open.svg" />
+                Phrases
+              </button>
+            )}
+            <button
+              type="button"
+              className="key"
+              data-act="menu"
+              onClick={() => {
+                setMediaResetNonce(n => n + 1);
+                setMenuOpen(true);
+              }}
+            >
+              <img alt="" src="/assets/icons/menu.svg" />
+              Menu
+            </button>
+          </>
         }
       />
 
-      <main>
+      <main className={isPhrasebook ? 'phraseMain' : undefined}>
         {isHome ? (
           <HomeBoard
             courses={courses}
@@ -391,6 +410,16 @@ export function App() {
             onRoleChange={setRole}
             onContinue={handleContinueHome}
             onOpenDay={handleOpenDay}
+          />
+        ) : isPhrasebook ? (
+          <Phrasebook
+            sound={soundRef.current}
+            course={activeCourse}
+            role={role}
+            slow={progress.slow}
+            progress={courseProgress}
+            mediaResetNonce={mediaResetNonce}
+            onPractice={idx => handleGoToLesson(idx)}
           />
         ) : (
           <ExerciseStage
@@ -406,32 +435,24 @@ export function App() {
             onSolve={(lessonId, struggled) => handleSolve(lessonId, struggled)}
             onAdvance={handleAdvance}
             onGoToLesson={handleGoToLesson}
-            onHome={() => setView('home')}
+            onHome={goHome}
           />
         )}
       </main>
 
       <MenuDialog
         open={menuOpen}
-        isHome={isHome}
+        view={view === 'admin' ? 'home' : view}
         user={user}
-        course={activeCourse}
-        lessonIndex={safeIndex}
-        role={role}
         slow={progress.slow}
-        progress={courseProgress}
         onClose={() => setMenuOpen(false)}
+        onHome={goHome}
+        onPhrasebook={goPhrasebook}
         onToggleSlow={handleToggleSlow}
-        onSwapRole={() => {
-          const nextRole: Role = role === 'student' ? 'teacher' : 'student';
-          setRole(nextRole);
-          setView('choose');
-        }}
         onRetry={() => {
           setView('choose');
           setMediaResetNonce(n => n + 1);
         }}
-        onJumpTo={handleGoToLesson}
         onResetProgress={handleResetProgress}
         onOpenAdmin={user.role === 'admin' ? () => { void refreshCourses(); setView('admin'); } : undefined}
         onLogout={handleLogout}

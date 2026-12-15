@@ -234,7 +234,7 @@ describe('React Full-Stack App — Student UX, Audio/Mic Edge Cases & Admin CRUD
     });
   });
 
-  it('handles Student sign-in, 10-Day Stamp Board, pause/record/cancel/rate edge cases, and Parent/Teacher reset', async () => {
+  it('handles Student sign-in, 10-Day Stamp Board, pause/record/cancel/rate edge cases, Phrasebook, and simplified Menu', async () => {
     render(<App />);
 
     // Wait for Login screen & test invalid password first
@@ -250,8 +250,10 @@ describe('React Full-Stack App — Student UX, Audio/Mic Edge Cases & Admin CRUD
     expect(await screen.findByRole('heading', { name: '0 of 50 done' })).toBeInTheDocument();
     expect(document.querySelectorAll('.stampCard')).toHaveLength(10);
 
-    // Toggle Slow (0.8x) in Menu to prove own voice STILL plays at 1.0x
+    // Simplified Menu on Home: no Choose a day, no Parent / Teacher; toggle Slow (0.8x)
     fireEvent.click(screen.getByRole('button', { name: /Menu/i }));
+    expect(screen.queryByRole('button', { name: /Choose a day/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Parent \/ Teacher/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Slow audio/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
@@ -260,7 +262,7 @@ describe('React Full-Stack App — Student UX, Audio/Mic Edge Cases & Admin CRUD
     expect(screen.getByText('로봇이 일부 일자리를 대신하게 될지 궁금했어요.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Listen \(0\.8×\)/i })).toBeInTheDocument();
 
-    // Wrong answer strikes out cleanly; right answer enters Record phase
+    // Wrong answer strikes out cleanly (flags dialogue as tricky); right answer enters Record phase
     fireEvent.click(screen.getByRole('button', { name: 'create new jobs' }));
     expect(screen.getByRole('button', { name: 'create new jobs' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'replace some jobs' }));
@@ -310,17 +312,42 @@ describe('React Full-Stack App — Student UX, Audio/Mic Edge Cases & Admin CRUD
     expect(screen.getByRole('button', { name: /Play my voice/i })).toBeInTheDocument();
     env.setShortTake(false);
 
-    // Return Home -> stamp dot filled on Day 1!
-    fireEvent.click(screen.getByRole('button', { name: /Home/i }));
+    // Return Home from Exercise via Menu -> Home row!
+    fireEvent.click(screen.getByRole('button', { name: /Menu/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Home.*10-day board/i }));
     expect(await screen.findByRole('heading', { name: '1 of 50 done' })).toBeInTheDocument();
     expect(document.querySelectorAll('.stampCard')[0].querySelectorAll('i.filled')).toHaveLength(1);
 
-    // Menu -> Parent / Teacher: Copy note & rapid 2-tap Reset progress
-    fireEvent.click(screen.getByRole('button', { name: /Menu/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Parent \/ Teacher/i }));
+    // Open Option 1 Phrasebook from Home bar -> verify Unit grouping, yellow highlights, Listen/Stop, Tricky filter & Practice jump
+    fireEvent.click(screen.getByRole('button', { name: /Phrases/i }));
+    expect(await screen.findByRole('heading', { name: 'Phrasebook' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Unit 1 · Warm-up' })).toBeInTheDocument();
+    expect(document.querySelectorAll('mark.phraseMark').length).toBeGreaterThanOrEqual(100);
+    expect(screen.getByRole('button', { name: 'All (50)' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Tricky (1)' })).toBeInTheDocument();
+
+    // Filter to Tricky (1) -> shows only Robots at work; Listen plays at Slow 0.82x and toggles Stop
+    fireEvent.click(screen.getByRole('button', { name: 'Tricky (1)' }));
+    expect(document.querySelectorAll('.phraseCard')).toHaveLength(1);
     expect(screen.getByText('Robots at work')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Copy note/i }));
-    expect(env.copied).toHaveLength(1);
+    env.holdAudio(true);
+    const heardBeforePhrase = env.heard.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument());
+    expect(env.heard.length).toBeGreaterThan(heardBeforePhrase);
+    expect(env.rates[env.rates.length - 1]).toBeCloseTo(0.82, 2);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument();
+    env.holdAudio(false);
+
+    // Practice button jumps directly into that exercise, and top-left Home key returns to Home cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Practice/i }));
+    expect(await screen.findByRole('heading', { name: 'Listen and fill in the blank.' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(await screen.findByRole('heading', { name: '1 of 50 done' })).toBeInTheDocument();
+
+    // Simplified Menu -> direct 2-tap Reset progress (no nested Parent / Teacher screen)
+    fireEvent.click(screen.getByRole('button', { name: /Menu/i }));
     fireEvent.click(screen.getByRole('button', { name: /Reset progress/i }));
     fireEvent.click(screen.getByRole('button', { name: /Tap again/i }));
     expect(await screen.findByRole('heading', { name: '0 of 50 done' })).toBeInTheDocument();
