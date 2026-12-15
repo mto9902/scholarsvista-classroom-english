@@ -1,14 +1,14 @@
 @font-face {
   font-family: "Jersey 10"; font-weight: 400; font-display: swap;
-  src: url(../assets/fonts/jersey-10-latin-400-normal.woff2) format("woff2");
+  src: url(/assets/fonts/jersey-10-latin-400-normal.woff2) format("woff2");
 }
 @font-face {
   font-family: Galmuri11; font-weight: 700; font-display: swap;
-  src: url(../assets/fonts/galmuri11-korean-700-normal.woff2) format("woff2");
+  src: url(/assets/fonts/galmuri11-korean-700-normal.woff2) format("woff2");
 }
 @font-face {
   font-family: "Roboto Mono"; font-weight: 400; font-display: swap;
-  src: url(../assets/fonts/roboto-mono-latin-400-normal.woff2) format("woff2");
+  src: url(/assets/fonts/roboto-mono-latin-400-normal.woff2) format("woff2");
 }
 :root {
   --yellow: #fdcb10;
@@ -34,7 +34,7 @@ button {
   font:inherit; line-height:1; display:inline-flex; align-items:center;
   justify-content:center; gap:.35em; user-select:none;
 }
-button:focus-visible {outline:3px dashed currentColor; outline-offset:5px}
+button:focus-visible, input:focus-visible, select:focus-visible {outline:3px dashed currentColor; outline-offset:4px}
 button:disabled {opacity:.42;cursor:default}
 button img {pointer-events:none;display:block;width:.82em;height:.82em;object-fit:contain}
 .dark img, .tapped img {filter:invert(1)}
@@ -52,26 +52,28 @@ header {
   font:400 clamp(1rem,calc(1.65 * var(--unit)),1.7rem)/1.3 var(--mono);
   min-width:4.3em; text-align:center; padding:4px 14px;
 }
-.tools {grid-column:3;display:flex;justify-content:end;gap:clamp(12px,1.05vw,18px)}
+.tools {grid-column:3;display:flex;justify-content:end;gap:clamp(8px,1vw,14px)}
 .key {
   --edge:clamp(4px,.36vw,6px);
   background:white; border-radius:2px; color:#000;
   gap:.12em;justify-self:start;min-height:44px;
   height:clamp(38px,calc(2.62 * var(--unit)),48px);
-  min-width:clamp(42px,calc(3.44 * var(--unit)),60px); padding:0 .35em;
+  min-width:clamp(42px,calc(3.44 * var(--unit)),60px); padding:0 .42em;
   box-shadow:var(--edge) var(--edge) 0 rgba(0,0,0,.15); position:relative;
-  top:calc(var(--edge) / -2); font-size:clamp(1.5rem,calc(2 * var(--unit)),2.125rem);
+  top:calc(var(--edge) / -2); font-size:clamp(1.4rem,calc(1.9 * var(--unit)),2rem);
+  white-space:nowrap;
 }
 .key img {width:.79em;height:.79em}
-.key.homeKey {padding-right:.45em}
+.key.homeKey {padding-right:.48em}
 .key.homeKey img {width:.7em}
+.key.adminKey {font-size:clamp(1.22rem, calc(1.55 * var(--unit)), 1.65rem); padding:0 .55em}
 .key:hover {box-shadow:var(--edge) var(--edge) 0 rgba(0,0,0,.3)}
 .key:active {box-shadow:none;transform:translate(var(--edge),var(--edge))}
 
 /* Three hand-aligned sprite frames. The chalk tile changes per workbook set. */
 .scene {
   position:relative; width:min(94%, 40vw, 56svh, 660px); aspect-ratio:840 / 400;
-  background:url(../assets/classroom.png) center 7.9% / 121.905% auto no-repeat;
+  background:url(/assets/classroom.png) center 7.9% / 121.905% auto no-repeat;
   filter:contrast(135%); flex:none;
 }
 .scene.student {background-position:center 50.7%}
@@ -90,7 +92,7 @@ header {
 /* Home screen: Option C Ultra-Minimal 10-Day Stamp Board */
 .home {
   width:min(100%, 980px);
-  display:flex; flex-direction:column; gap:clamp(22px, 3.6svh, 38px);
+  display:flex; flex-direction:column; gap:clamp(18px, 3svh, 34px);
 }
 .homeHead {
   display:flex; align-items:center; justify-content:space-between;
@@ -131,9 +133,26 @@ header {
 .homeCta img {filter:invert(1); width:.72em; height:.72em}
 .homeCta:hover {color:var(--yellow)}
 .homeCta:active {transform:translateY(2px)}
+
+/* Multi-course switcher (only renders when >1 course exists) */
+.courseBar {
+  display:flex; flex-wrap:wrap; gap:8px;
+}
+.courseTab {
+  min-height:40px; padding:0 .8em;
+  border:2.5px solid #000; border-radius:var(--radius);
+  background:#fff; color:#000;
+  font-size:clamp(1.18rem, calc(1.45 * var(--unit)), 1.5rem);
+}
+.courseTab.on {background:var(--yellow)}
+.courseTab:not(.on):hover {box-shadow:inset 0 0 0 1.5px #000}
+
 .stampGrid {
   display:grid; grid-template-columns:repeat(5, minmax(0, 1fr));
   gap:clamp(12px, 1.4vw, 18px);
+}
+.stampGrid.compactGrid {
+  grid-template-columns:repeat(auto-fit, minmax(160px, 210px));
 }
 .stampCard {
   display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -161,6 +180,140 @@ header {
   font:400 clamp(.78rem, calc(.92 * var(--unit)), .94rem)/1.2 var(--mono);
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;
 }
+
+/* Sign-in screen (Playdate crisp card, zero clutter) */
+.bootText {font-size:1.8rem}
+.loginWrap {
+  width:min(100%, 440px);
+  display:flex; flex-direction:column; gap:16px;
+}
+.loginBrand {
+  display:flex; align-items:center; gap:16px;
+}
+.loginBrand h1 {font-size:2.4rem; line-height:1}
+.loginBrand p[lang="ko"] {
+  margin-top:4px; font:700 .95rem/1.4 Galmuri11,sans-serif;
+}
+.loginCard {
+  border:4px solid #000; border-radius:var(--radius);
+  padding:20px; background:#fff;
+  display:flex; flex-direction:column; gap:14px;
+}
+.field {
+  display:flex; flex-direction:column; gap:5px;
+}
+.field > span {
+  font:400 .86rem/1.2 var(--mono);
+}
+.field input, .field select {
+  width:100%; min-height:44px; padding:8px 11px;
+  border:2.5px solid #000; border-radius:6px;
+  background:#fff; color:#000;
+  font:400 1rem/1.3 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+.choice.loginSubmit {
+  width:100%; max-width:none; min-height:54px; margin-top:4px;
+}
+.formError {
+  font:700 .9rem/1.4 Galmuri11, -apple-system, sans-serif;
+  background:var(--yellow); border:2px solid #000; border-radius:6px;
+  padding:8px 10px; color:#000;
+}
+.demoRow {
+  display:grid; grid-template-columns:1fr 1fr; gap:10px;
+}
+.demoBtn {
+  min-height:46px; border:2.5px solid #000; border-radius:var(--radius);
+  background:#fff; color:#000; font-size:1.35rem;
+}
+.demoBtn:hover {background:var(--yellow)}
+.demoBtn:active {transform:translateY(2px)}
+.demoHint {
+  text-align:center; font:400 .82rem/1.3 var(--mono); color:#333;
+}
+
+/* Admin Panel (zero-clutter course manager matching Playdate + Quick Draw style) */
+main.adminMain {
+  justify-content:flex-start;
+  padding-top:clamp(20px, 3.5svh, 40px);
+  padding-bottom:44px;
+}
+.adminWrap {
+  width:min(100%, 920px);
+  display:flex; flex-direction:column; gap:16px;
+}
+.adminHead {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  gap:14px; flex-wrap:wrap;
+  border-bottom:3px solid #000; padding-bottom:12px;
+}
+.adminHead h1 {font-size:clamp(2rem, calc(2.7 * var(--unit)), 2.9rem); line-height:1}
+.adminSub {
+  margin-top:4px; font:400 .9rem/1.35 var(--mono); color:#222;
+}
+.adminHeadActions {display:flex; gap:10px; flex-wrap:wrap}
+.adminBtn {
+  min-height:44px; padding:0 .9em;
+  border:2.5px solid #000; border-radius:var(--radius);
+  background:#fff; color:#000; font-size:1.35rem; white-space:nowrap;
+}
+.adminBtn.small {min-height:36px; padding:0 .65em; font-size:1.15rem}
+.adminBtn:not(.dark):enabled:hover {background:var(--yellow)}
+.adminBtn.dark {background:#000; color:#fff}
+.adminBtn.dark:enabled:hover {color:var(--yellow)}
+.adminBtn:enabled:active {transform:translateY(2px)}
+.adminStatus {
+  background:var(--yellow); border:2.5px solid #000; border-radius:6px;
+  padding:8px 12px; font:400 .9rem/1.35 var(--mono);
+}
+.adminEmpty {
+  border:3px dashed #000; border-radius:var(--radius);
+  padding:28px; text-align:center; font-size:1.45rem;
+}
+.adminList {display:flex; flex-direction:column; gap:12px}
+.adminCard {
+  border:3px solid #000; border-radius:var(--radius);
+  padding:14px 16px; background:#fff;
+  display:flex; align-items:center; justify-content:space-between;
+  gap:14px; flex-wrap:wrap;
+}
+.adminCardInfo h2 {font-size:1.75rem; line-height:1.05}
+.adminMeta {margin-top:4px; font:400 .86rem/1.3 var(--mono); color:#222}
+.adminCardActions {display:flex; gap:8px; flex-wrap:wrap}
+.adminFormGrid {
+  display:grid; grid-template-columns:1fr 1.2fr 1.2fr; gap:12px;
+  border:3px solid #000; border-radius:var(--radius);
+  padding:14px; background:#fff;
+}
+.adminSectionBar {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-top:4px;
+}
+.adminSectionBar h2 {font-size:1.8rem}
+.dialogueList {display:flex; flex-direction:column; gap:8px}
+.dialogueRow {
+  border:2.5px solid #000; border-radius:var(--radius); background:#fff;
+}
+.dialogueRow.open {border-width:3px}
+.dialogueSummary {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; padding:10px 12px; flex-wrap:wrap;
+}
+.dialogueTitle {display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.dialogueTitle strong {font-weight:400; font-size:1.42rem}
+.dialogueTitle span {font:400 .8rem/1.2 var(--mono); color:#333}
+.dialogueBtns {display:flex; gap:8px}
+.dialogueEditor {
+  border-top:2px solid #000; padding:14px 12px;
+  display:flex; flex-direction:column; gap:12px;
+}
+.editorRow3 {display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:10px}
+.editorRow2 {display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.speakerBlock {
+  border:2px solid #000; border-radius:6px; padding:10px;
+  display:flex; flex-direction:column; gap:8px;
+}
+.speakerBlock b {font-weight:400; font-size:1.35rem}
 
 /* Playdate Settings and system prompt. */
 dialog {
@@ -209,7 +362,7 @@ dialog::backdrop {background:rgba(0,0,0,.38)}
   font:700 .9rem/1.45 Galmuri11,sans-serif; padding:6px 2px 10px; color:#333;
 }
 .reportList {margin-bottom:10px}
-.reportActions {border-top:2px solid #000; padding-top:8px}
+.reportActions {border-top:2px solid #000; padding-top:8px; margin-top:6px}
 
 /* Fixed, calm spatial slots: illustration, transcript, Listen bar, prompt, actions. */
 main {
@@ -339,12 +492,14 @@ h1 img {width:.86em;height:.86em;vertical-align:bottom;margin-right:.12em}
  .homeHead {flex-direction:column;align-items:stretch;gap:12px}
  .homeControls {justify-content:space-between}
  .stampGrid {grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px}
+ .adminFormGrid, .editorRow3, .editorRow2 {grid-template-columns:1fr}
 }
 @media(max-width:540px){
  :root {--side:12px;--bar-h:54px}
  main {padding:8px var(--side) 10px}
  .brand {font-size:1.22rem;max-width:6em;line-height:.88;white-space:normal}
- .key {font-size:1.26rem}
+ .key {font-size:1.2rem;padding:0 .3em}
+ .key.adminKey {font-size:1.05rem;padding:0 .4em}
  .counter {font-size:.8rem}
  .scene:not(.compact) {width:min(84%,32svh)}
  .scene.compact {width:112px}
@@ -396,5 +551,5 @@ h1 img {width:.86em;height:.86em;vertical-align:bottom;margin-right:.12em}
  #actions {width:min(97%,50rem)}
 }
 @media (forced-colors:active) {
- button,.learner .who span,.highlight,.stampCard.done,.roleBtn.on {border:2px solid ButtonText}
+ button,.learner .who span,.highlight,.stampCard.done,.roleBtn.on,.courseTab.on {border:2px solid ButtonText}
 }

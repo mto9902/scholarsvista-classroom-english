@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import wave
 
-AUDIO_DIR = os.path.join(os.path.dirname(__file__), "..", "dist", "assets", "audio")
+AUDIO_DIR = os.path.join(os.path.dirname(__file__), "..", "public", "assets", "audio")
 BITRATES_V2_L3 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0]
 BITRATES_V1_L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320, 0]
 SR_V2 = [22050, 24000, 16000, 0]
