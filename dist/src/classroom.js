@@ -9,6 +9,10 @@ const korean = { student: '학생', teacher: '선생님' };
 const daySize = 5;
 const days = lessons.length / daySize;
 const units = window.dayUnits || Array.from({ length: days }, (_, i) => 'Day ' + (i + 1));
+const stampUnits = [
+  'Warm-up', 'Input', 'Practice', 'Practice', 'Output',
+  'Output', 'Closure', 'Zoom', 'Student-led', 'Student-led'
+];
 const validIndex = n => Number.isInteger(n) && n >= 0 && n < lessons.length;
 
 let saved = {};
@@ -55,12 +59,28 @@ const button = (act, text, cls = '', glyph = '', more = '') =>
   '<button type="button" class="' + cls + '" data-act="' + act + '" ' + more + '>' +
   (glyph ? icon(glyph) : '') + text + '</button>';
 
+function nextUnfinished(r = state.role) {
+  for (let i = 0; i < lessons.length; i++) {
+    if (!solved[r].has(i)) return i;
+  }
+  return 0;
+}
+
+function dayFirstTarget(d, r = state.role) {
+  const first = dayItems(d).find(i => !solved[r].has(i));
+  return first !== undefined ? first : d * daySize;
+}
+
 function prefetchAround(index) {
   const next = (index + 1) % lessons.length;
   sound.preload([
     clipUrl(index, 0), clipUrl(index, 1),
     clipUrl(next, 0), clipUrl(next, 1)
   ]);
+}
+
+function homeState(role = 'student') {
+  return { index: nextUnfinished(role), role, order: [0, 1, 2], mode: 'home', tried: [], following: null };
 }
 
 function question(index, role) {
@@ -80,7 +100,7 @@ function normalizePage(page) {
 
 function valid(page) {
   return page && validIndex(page.index) && ['teacher', 'student'].includes(page.role)
-    && ['choose', 'correct', 'finish'].includes(page.mode)
+    && ['home', 'choose', 'correct', 'finish'].includes(page.mode)
     && Array.isArray(page.order) && page.order.slice().sort().join('') === '012'
     && Array.isArray(page.tried)
     && (page.mode !== 'correct' || page.following === null || validIndex(page.following));
@@ -104,7 +124,7 @@ function write(page, push = false) {
   state = { ...page, app: storageKey };
   try { history[push ? 'pushState' : 'replaceState'](state, ''); } catch {}
   save();
-  prefetchAround(state.index);
+  prefetchAround(state.mode === 'home' ? nextUnfinished(state.role) : state.index);
 }
 
 function update(patch) {
@@ -136,6 +156,15 @@ function closeMenu() {
   if (dialog?.open) dialog.close();
 }
 
+function openHome(role = state.role, push = true) {
+  closeMenu();
+  stopMedia();
+  clearTake();
+  error = '';
+  write(homeState(role), push);
+  render();
+}
+
 function openExercise(index, role) {
   closeMenu();
   stopMedia();
@@ -154,7 +183,7 @@ window.addEventListener('popstate', e => {
   if (state.index !== next.index || state.role !== next.role || next.mode !== 'correct') clearTake();
   state = next;
   save();
-  prefetchAround(state.index);
+  prefetchAround(state.mode === 'home' ? nextUnfinished(state.role) : state.index);
   render();
 });
 
@@ -189,7 +218,7 @@ function nextDay() {
 
 // Exclusive playback: model conversation (both lines) OR learner's own voice (never both).
 function playModel() {
-  if (recording || state.mode === 'finish') return;
+  if (recording || state.mode === 'finish' || state.mode === 'home') return;
   if (playback?.kind === 'model') {
     if (playback.paused) {
       sound.resume();
@@ -262,7 +291,6 @@ function choose(code) {
     update({ tried: [...state.tried, code] });
     return;
   }
-  // Right answer: stop any ongoing model playback cleanly so Phase 2 starts quiet.
   stopMedia();
   const revisit = total(day()) === daySize;
   const struggled = state.tried.length > 0;
@@ -363,6 +391,18 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+function tileBg(tile) {
+  const id = tile - 1;
+  const b = id >= 25;
+  const x = (b ? [151, 390, 627, 862, 1106] : [162, 397, 621, 862, 1095])[id % 5];
+  const y = (b ? [152, 394, 627, 864, 1098] : [146, 387, 625, 854, 1092])[Math.floor((id % 25) / 5)];
+  const offset = coord => ((coord - 110) / (1254 - 220) * 100).toFixed(4) + '%';
+  return {
+    image: "url('./assets/cues-" + (b ? 'b' : 'a') + ".png')",
+    position: offset(x) + ' ' + offset(y)
+  };
+}
+
 function drawScene(pose, score) {
   const scene = $('scene');
   scene.className = 'scene ' + pose;
@@ -374,16 +414,68 @@ function drawScene(pose, score) {
     scene.setAttribute('aria-label', pose === 'done' ? 'Teacher and student celebrating' : 'Teacher and student at the blackboard');
     return;
   }
-  const id = lesson().tile - 1;
-  const b = id >= 25;
-  const x = (b ? [151, 390, 627, 862, 1106] : [162, 397, 621, 862, 1095])[id % 5];
-  const y = (b ? [152, 394, 627, 864, 1098] : [146, 387, 625, 854, 1092])[Math.floor((id % 25) / 5)];
-  const offset = coord => ((coord - 110) / (1254 - 220) * 100).toFixed(4) + '%';
+  const bg = tileBg(lesson().tile);
   board.className = 'board';
   board.textContent = '';
-  board.style.backgroundImage = 'url("./assets/cues-' + (b ? 'b' : 'a') + '.png")';
-  board.style.backgroundPosition = offset(x) + ' ' + offset(y);
+  board.style.backgroundImage = bg.image;
+  board.style.backgroundPosition = bg.position;
   scene.setAttribute('aria-label', (pose === 'teacher' ? 'Teacher' : 'Student') + ' speaking. ' + lesson().topic + '.');
+}
+
+function renderHome() {
+  const doneCount = passed().size;
+  const targetIdx = nextUnfinished(state.role);
+  const activeDay = Math.floor(targetIdx / daySize);
+  const bg = tileBg(lessons[targetIdx].tile);
+  const headline = doneCount === lessons.length
+    ? 'All 50 done!'
+    : doneCount + ' of 50 done';
+  const ctaLabel = doneCount === 0
+    ? 'Start Day 1'
+    : doneCount === lessons.length
+      ? 'Practice Day 1'
+      : 'Continue Day ' + (activeDay + 1);
+
+  const cards = [];
+  for (let d = 0; d < days; d++) {
+    const cnt = total(d);
+    const isDone = cnt === daySize;
+    const isCurrent = !isDone && d === activeDay && doneCount < lessons.length;
+    let dots = '';
+    for (let k = 0; k < daySize; k++) {
+      dots += '<i' + (k < cnt ? ' class="filled"' : '') + '></i>';
+    }
+    const label = stampUnits[d] || units[d];
+    const aria = 'Day ' + (d + 1) + ', ' + label + ', ' + cnt + ' of ' + daySize + ' done';
+    cards.push(
+      '<button type="button" class="stampCard' + (isDone ? ' done' : '') + (isCurrent ? ' current' : '') + '"' +
+        ' data-act="openDay' + d + '" aria-label="' + esc(aria) + '">' +
+        '<span class="stampDay">Day ' + (d + 1) + '</span>' +
+        '<span class="dots" aria-hidden="true">' + dots + '</span>' +
+        '<span class="stampUnit">' + esc(label) + '</span>' +
+      '</button>'
+    );
+  }
+
+  return '<div class="homeHead">' +
+      '<div class="homeLead">' +
+        '<div class="scene compact' + (doneCount === lessons.length ? ' done' : '') + '" aria-hidden="true">' +
+          '<div class="board" style="background-image:' + bg.image + ';background-position:' + bg.position + '"></div>' +
+        '</div>' +
+        '<div class="homeCopy">' +
+          '<h1 id="homeTitle">' + headline + '</h1>' +
+          '<p lang="ko">하루 5세트 · 10일 학습표</p>' +
+        '</div>' +
+      '</div>' +
+      '<div class="homeControls">' +
+        '<div class="roleToggle" role="group" aria-label="Practice role">' +
+          button('role_student', 'Student', 'roleBtn' + (state.role === 'student' ? ' on' : ''), '', 'aria-pressed="' + (state.role === 'student') + '"') +
+          button('role_teacher', 'Teacher', 'roleBtn' + (state.role === 'teacher' ? ' on' : ''), '', 'aria-pressed="' + (state.role === 'teacher') + '"') +
+        '</div>' +
+        button('continueHome', ctaLabel, 'homeCta', 'play') +
+      '</div>' +
+    '</div>' +
+    '<div class="stampGrid">' + cards.join('') + '</div>';
 }
 
 // Both roles always show English and Korean cleanly — zero hidden links or layout jumps.
@@ -413,7 +505,7 @@ function instruction(en, ko, correct = false) {
 
 // Single fixed Listen button attached directly to the dialogue — never teleports or duplicates.
 function listenBar() {
-  if (state.mode === 'finish') return '';
+  if (state.mode === 'finish' || state.mode === 'home') return '';
   if (playback?.kind === 'model') {
     return playback.paused
       ? button('model', 'Resume', 'listenBtn dark', 'play')
@@ -440,7 +532,9 @@ function exerciseView() {
         : name + ' 역할로 오늘의 대화 5개를 모두 완성했어요! 반대 역할도 해 보세요.';
     view.prompt = instruction(all ? 'You finished all 50 conversations!' : 'Day ' + (day() + 1) + ' complete!', koLine);
     const swapBtn = button(all ? 'other' : 'otherDay', 'Be the ' + other(), 'choice' + (all && !hasReview ? ' dark' : ''), 'switch');
-    const nextDayBtn = all ? '' : button('tomorrow', 'Start day ' + tomorrow, 'choice' + (hasReview ? '' : ' dark'), 'play');
+    const nextDayBtn = all
+      ? button('home', '10-day board', 'choice', 'calendar')
+      : button('tomorrow', 'Start day ' + tomorrow, 'choice' + (hasReview ? '' : ' dark'), 'play');
     const reviewBtn = hasReview ? button('review', 'Review tricky (' + reviewList.length + ')', 'choice dark', 'reload') : '';
     view.buttons = hasReview ? (reviewBtn + swapBtn + nextDayBtn) : (swapBtn + nextDayBtn);
     return view;
@@ -514,28 +608,46 @@ function setMarkup(id, html) {
 function render() {
   const active = document.activeElement?.dataset?.act;
   const dialog = $('picker');
+  const isHome = state.mode === 'home';
   const done = state.mode === 'finish';
 
+  const leftBar = isHome
+    ? '<span class="brand">Classroom English</span>'
+    : button('home', 'Home', 'key homeKey', 'chevron-left');
+  const centerBar = isHome
+    ? passed().size + ' / ' + lessons.length
+    : 'Day ' + (day() + 1) + (done ? '' : ' · ' + (state.index % daySize + 1) + ' / 5');
   setMarkup('bar',
-    '<span class="brand">Classroom English</span>' +
-    '<div class="counter">Day ' + (day() + 1) + (done ? '' : ' · ' + (state.index % daySize + 1) + ' / 5') + '</div>' +
+    leftBar +
+    '<div class="counter">' + centerBar + '</div>' +
     '<div class="tools">' + button('menu', 'Menu', 'key', 'menu') + '</div>'
   );
 
-  const pose = done
-    ? 'done'
-    : playback?.role || (recording ? state.role : (state.mode === 'correct' ? state.role : lesson().lines[0].role));
-  drawScene(pose, done ? '5 / 5' : '');
-  if (!playback && !done) $('scene').setAttribute('aria-label', lesson().topic + '. Teacher and student in class.');
+  $('home').hidden = !isHome;
+  $('scene').hidden = isHome;
+  $('script').hidden = isHome;
+  $('listen').hidden = isHome;
+  $('task').hidden = isHome;
+  $('notice').hidden = isHome;
 
-  setMarkup('script', done ? '' : dialogue());
-  setMarkup('listen', listenBar());
-  const view = exerciseView();
-  setMarkup('instruction', view.prompt);
-  setMarkup('actions', view.buttons);
-  $('notice').textContent = error || (silentWarn
-    ? 'Can’t hear your mic yet — speak a bit louder or check your microphone. · 마이크 소리가 들리지 않아요.'
-    : (stored ? '' : 'Progress stays in this tab only.'));
+  if (isHome) {
+    setMarkup('home', renderHome());
+  } else {
+    const pose = done
+      ? 'done'
+      : playback?.role || (recording ? state.role : (state.mode === 'correct' ? state.role : lesson().lines[0].role));
+    drawScene(pose, done ? '5 / 5' : '');
+    if (!playback && !done) $('scene').setAttribute('aria-label', lesson().topic + '. Teacher and student in class.');
+
+    setMarkup('script', done ? '' : dialogue());
+    setMarkup('listen', listenBar());
+    const view = exerciseView();
+    setMarkup('instruction', view.prompt);
+    setMarkup('actions', view.buttons);
+    $('notice').textContent = error || (silentWarn
+      ? 'Can’t hear your mic yet — speak a bit louder or check your microphone. · 마이크 소리가 들리지 않아요.'
+      : (stored ? '' : 'Progress stays in this tab only.'));
+  }
 
   if (sheet) {
     showMenu();
@@ -544,7 +656,7 @@ function render() {
   if (dialog.open) dialog.close();
   if (keyboard && (!document.activeElement || document.activeElement === document.body || document.activeElement.disabled)) {
     const same = active && document.querySelector('button[data-act="' + active + '"]:enabled');
-    const target = same || $('actions').querySelector('button:enabled') || $('listen').querySelector('button:enabled');
+    const target = same || (isHome ? $('home').querySelector('.homeCta') : ($('actions').querySelector('button:enabled') || $('listen').querySelector('button:enabled')));
     target?.focus({ preventScroll: true });
   }
 }
@@ -616,17 +728,25 @@ function renderReport() {
 
 function showMenu() {
   const dialog = $('picker');
+  const isHome = state.mode === 'home';
   let title = 'Menu';
   let body = '';
   let backTarget = '';
 
   if (sheet === 'menu') {
-    body =
-      row('days', 'Choose a day', 'Day ' + (day() + 1) + ' · ' + units[day()]) +
-      row('swap', 'Be the ' + other(), 'Now: ' + roles[state.role], 'switch') +
-      row('slow', 'Slow audio (0.8×)', slow ? 'On' : 'Off', slow ? 'check' : '', slow) +
-      row('retry', state.mode === 'finish' ? 'Repeat day' : 'Try this one again', '', 'reload') +
-      row('report', 'Parent / Teacher', (solved.student.size + solved.teacher.size) + ' / 100', 'book-open');
+    body = isHome
+      ? (
+          row('days', 'Browse all topics', roles[state.role]) +
+          row('slow', 'Slow audio (0.8×)', slow ? 'On' : 'Off', slow ? 'check' : '', slow) +
+          row('report', 'Parent / Teacher', (solved.student.size + solved.teacher.size) + ' / 100', 'book-open')
+        )
+      : (
+          row('days', 'Choose a day', 'Day ' + (day() + 1) + ' · ' + units[day()]) +
+          row('swap', 'Be the ' + other(), 'Now: ' + roles[state.role], 'switch') +
+          row('slow', 'Slow audio (0.8×)', slow ? 'On' : 'Off', slow ? 'check' : '', slow) +
+          row('retry', state.mode === 'finish' ? 'Repeat day' : 'Try this one again', '', 'reload') +
+          row('report', 'Parent / Teacher', (solved.student.size + solved.teacher.size) + ' / 100', 'book-open')
+        );
   } else if (sheet === 'days') {
     title = 'Days · ' + roles[state.role];
     backTarget = 'menu';
@@ -647,7 +767,7 @@ function showMenu() {
       const isTricky = flagged().has(i);
       const isDone = passed().has(i);
       body += row('topic' + i, esc(lessons[i].topic), isTricky ? 'Review' : '',
-        isDone ? (isTricky ? 'reload' : 'check') : 'chevron-right', i === state.index);
+        isDone ? (isTricky ? 'reload' : 'check') : 'chevron-right', !isHome && i === state.index);
     }
   }
 
@@ -663,6 +783,10 @@ function showMenu() {
 }
 
 const actions = {
+  home: () => openHome(state.role, true),
+  continueHome: () => openExercise(nextUnfinished(state.role), state.role),
+  role_student: () => { if (state.role !== 'student') openHome('student', false); },
+  role_teacher: () => { if (state.role !== 'teacher') openHome('teacher', false); },
   menu: () => openSheet('menu'),
   days: () => openSheet('days'),
   report: () => openSheet('report'),
@@ -704,7 +828,7 @@ const actions = {
     tricky.teacher.clear();
     slow = false;
     sound.setRate(1);
-    openExercise(0, 'student');
+    openHome('student', true);
   },
   model: playModel,
   mine: playMine,
@@ -736,6 +860,7 @@ document.addEventListener('click', e => {
   if (!b || b.disabled) return;
   const act = b.dataset.act;
   if (/^answer[0-2]$/.test(act)) choose(Number(act.slice(-1)));
+  else if (/^openDay\d+$/.test(act)) openExercise(dayFirstTarget(Number(act.slice(7))), state.role);
   else if (/^day\d+$/.test(act)) openSheet('topics', Number(act.slice(3)));
   else if (/^topic\d+$/.test(act)) openExercise(Number(act.slice(5)), state.role);
   else if (/^menuBack_(menu|days)$/.test(act)) openSheet(act.slice(9), dayView);
@@ -766,15 +891,10 @@ function start() {
   const fromHistory = normalizePage(history.state);
   if (fromHistory?.app === storageKey && valid(fromHistory)) {
     state = fromHistory;
-    prefetchAround(state.index);
+    prefetchAround(state.mode === 'home' ? nextUnfinished(state.role) : state.index);
   } else {
-    const initial = question(0, 'student');
-    const fromSaved = normalizePage(saved);
-    if (valid(fromSaved)) {
-      const { index, role, mode, order, tried, following } = fromSaved;
-      Object.assign(initial, { index, role, mode, order, tried, following });
-    }
-    write(initial);
+    const initialRole = ['student', 'teacher'].includes(saved.role) ? saved.role : 'student';
+    write(homeState(initialRole));
   }
   render();
 }

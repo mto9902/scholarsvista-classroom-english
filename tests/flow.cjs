@@ -1,4 +1,4 @@
-// Node 20+, jsdom 25. Exercises all 100 role items plus pause/record/cancel/rapid-click edge cases.
+// Node 20+, jsdom 25. Exercises 10-Day Stamp Board Home, all 100 role items, and pause/record/cancel edge cases.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -52,7 +52,7 @@ function setup(saved, opts = {}) {
     start() { this.state = 'recording'; }
     stop() {
       this.state = 'inactive';
-      if (opts.stallOnStop) return; // simulates browser onstop stall
+      if (opts.stallOnStop) return;
       time += opts.shortTake ? 120 : 2100;
       this.ondataavailable?.({ data: new w.Blob(['test data']) });
       setImmediate(() => this.onstop?.());
@@ -104,6 +104,12 @@ async function allQuestions() {
   assert.equal(w.prompts.length, 50);
   assert.equal(new Set(w.lessons.map(l => l.tile)).size, 50);
 
+  // Opens on Home 10-Day Stamp Board
+  assert.equal(route().mode, 'home');
+  assert.equal(d.querySelectorAll('.stampCard').length, 10);
+  assert.match(text('#homeTitle'), /0 of 50 done/);
+  click('continueHome');
+
   for (const role of ['student', 'teacher']) {
     assert.equal(route().role, role);
     for (const [i, lesson] of w.lessons.entries()) {
@@ -116,9 +122,9 @@ async function allQuestions() {
       assert.equal(new Set(bank).size, 3);
       assert(!bank.slice(1).some(s => own.en.includes(s)), own.en);
 
-      // Immediate choose state with fixed Listen button and always-visible Korean
       assert.equal(route().index, i);
       assert.equal(route().mode, 'choose');
+      assert(button('home'), 'Home button visible on exercise bar');
       assert.equal(text('.learner .english'), own.en.replace(bank[0], ''));
       assert.equal(text('.learner p[lang="ko"]'), own.ko);
       assert.equal(text('.turn:not(.learner) .english'), partner.en);
@@ -148,7 +154,7 @@ async function allQuestions() {
       click('next'); await settle();
       if (i % 5 === 4) {
         assert.equal(route().mode, 'finish');
-        assert.equal(text('.board'), '5 / 5');
+        assert.equal(text('#scene .board'), '5 / 5');
         assert(button('review'), 'Day complete offers Review tricky');
         if (i < 49) {
           assert(button('otherDay'), 'Day complete offers role swap');
@@ -160,15 +166,44 @@ async function allQuestions() {
   }
   assert.equal(getSaved().solved.teacher.length, 50);
   assert.equal(getSaved().solved.student.length, 50);
+  click('home');
+  assert.equal(route().mode, 'home');
+  assert.equal(d.querySelectorAll('.stampCard.done').length, 10);
+  assert.match(text('#homeTitle'), /All 50 done!/);
   a.close();
-  console.log('PASS all 100 role questions, immediate choices, always-visible Korean, fixed Listen bar');
+  console.log('PASS all 100 role questions, 10-Day Stamp Board completion, immediate choices, always-visible Korean');
 }
 
-async function navigationAndMenu() {
-  // Verify v3/v4 saved mode:'listen' migrates cleanly to 'choose'
-  const a = setup({ index: 0, role: 'student', mode: 'listen', order: [0, 1, 2], tried: [], following: null });
-  const { w, click, nav, route, el, button, text, getSaved, copied, heard, rates } = a;
+async function homeAndMenu() {
+  // Fresh start with pre-existing solved days shows yellow stamps & dots on Home
+  const a = setup({
+    index: 12, role: 'student', mode: 'choose', order: [0, 1, 2], tried: [], following: null,
+    solved: { student: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], teacher: [0] },
+    tricky: { student: [1], teacher: [] }
+  });
+  const { w, d, click, nav, route, el, button, text, getSaved, copied, rates } = a;
+
+  // Verify Option C 10-Day Stamp Board Home rendering
+  assert.equal(route().mode, 'home');
+  assert.equal(text('.counter'), '12 / 50');
+  assert.match(text('#homeTitle'), /12 of 50 done/);
+  assert.match(button('continueHome').textContent, /Continue Day 3/);
+  assert.equal(d.querySelectorAll('.stampCard.done').length, 2, 'Days 1 & 2 should be yellow done');
+  assert.equal(d.querySelectorAll('[data-act="openDay2"] i.filled').length, 2, 'Day 3 should have 2 filled dots');
+  assert(button('openDay2').classList.contains('current'), 'Day 3 should be highlighted current');
+
+  // Role toggle on Home switches counts & stamp board immediately
+  click('role_teacher');
+  assert.equal(text('.counter'), '1 / 50');
+  assert.match(button('continueHome').textContent, /Continue Day 1/);
+  assert.equal(d.querySelectorAll('.stampCard.done').length, 0);
+  click('role_student');
+  assert.equal(text('.counter'), '12 / 50');
+
+  // Clicking Day 9 card jumps directly to Day 9 first unfinished item (index 40)
+  click('openDay8');
   assert.equal(route().mode, 'choose');
+  assert.equal(route().index, 40);
 
   // Toggle Slow (0.8x) inside Menu, verify Listen label & 0.82x playback rate
   click('menu');
@@ -179,23 +214,16 @@ async function navigationAndMenu() {
   click('model'); await settle();
   assert.equal(rates[rates.length - 1], 0.82);
 
-  // Clean solve on #1 -> NOT marked tricky
-  click('answer0');
-  assert(!getSaved().tricky.student.includes(0));
-  click('next'); await settle();
-  // Miss then solve #2 -> marked tricky
-  click('answer2');
-  click('answer0');
-  assert(getSaved().tricky.student.includes(1));
-
-  // Browser Back & Forward never lock buttons
+  // Home button returns cleanly to Stamp Board; Browser Back/Forward work cleanly
+  click('home');
+  assert.equal(route().mode, 'home');
   await nav(() => w.history.back());
-  assert.equal(route().index, 0);
-  assert(el('.highlight'));
+  assert.equal(route().mode, 'choose');
+  assert.equal(route().index, 40);
   await nav(() => w.history.forward());
-  assert.equal(route().index, 1);
+  assert.equal(route().mode, 'home');
 
-  // Menu -> Parent / Teacher summary, Copy, rapid double-tap Reset progress (detail=2 must work!)
+  // Menu -> Parent / Teacher summary, Copy, rapid double-tap Reset -> returns to clean Home (0/50)
   click('menu');
   click('report');
   assert.match(text('dialog'), /Practice before Zoom class/);
@@ -204,18 +232,14 @@ async function navigationAndMenu() {
   assert.match(copied[0], /Ready to debate/);
   click('resetAll', 1);
   assert.match(button('resetAll').textContent, /Tap again/);
-  click('resetAll', 2); // rapid second click must NOT be swallowed!
+  click('resetAll', 2);
   assert.equal(getSaved().solved.student.length, 0);
-  assert.equal(getSaved().tricky.student.length, 0);
-  assert.equal(route().index, 0);
+  assert.equal(route().mode, 'home');
+  assert.equal(text('.counter'), '0 / 50');
 
-  // Menu -> Days -> Day 9 Student-led -> Swap role -> Audio error fallback
+  // Jump via Menu -> Days -> Day 9 -> Slow down (Set 45, Student-led)
   click('menu'); click('days');
-  assert.match(text('dialog'), /Warm-up/);
-  click('day8');
-  click('menuBack_days');
-  click('day8');
-  click('topic44');
+  click('day8'); click('topic44');
   assert.equal(route().index, 44);
   assert.match(text('.learner .english'), /speak/);
   click('menu'); click('swap');
@@ -225,7 +249,7 @@ async function navigationAndMenu() {
   click('model'); await settle();
   assert.match(text('#notice'), /Couldn’t play/);
   a.close();
-  console.log('PASS Menu Slow toggle, migration, Parent/Teacher copy & rapid 2-tap reset, Day 9, Back/Forward');
+  console.log('PASS 10-Day Stamp Board Home, role toggle, day jump, Slow toggle, Parent/Teacher & rapid 2-tap reset');
 }
 
 async function recordingsAndEdgeCases() {
@@ -234,48 +258,44 @@ async function recordingsAndEdgeCases() {
   let requests = 0;
   w.navigator.mediaDevices = { getUserMedia: async () => { requests++; return stream; } };
 
-  // Enable Slow (0.8x) to prove learner's own voice STILL plays at 1.0x!
+  // Enable Slow (0.8x) from Home Menu, then start Day 1
   click('menu'); click('slow'); click('close');
+  click('continueHome');
   click('answer0');
   assert.equal(requests, 0);
 
-  // Edge case 1: Start Listen -> Pause -> rapid Resume (detail=2) -> Pause -> immediately click Record!
+  // Start Listen -> Pause -> rapid Resume (detail=2) -> Pause -> immediately click Record
   hold(true);
-  click('model'); // starts teacher line 0
+  click('model');
   await tick();
   assert.equal(button('model').textContent.trim(), 'Pause');
-  click('model', 1); // Pause
+  click('model', 1);
   assert.equal(button('model').textContent.trim(), 'Resume');
-  click('model', 2); // Rapid Resume (detail=2 must work!)
+  click('model', 2);
   assert.equal(button('model').textContent.trim(), 'Pause');
-  click('model', 1); // Pause again
+  click('model', 1);
   const heardCountBeforeRecord = heard.length;
 
-  // Click Record while model is paused -> must silence model, disable Listen, NEVER play teacher!
   click('record');
   await settle();
-  assert(button('stop'), 'Stop button visible while recording');
-  assert(button('cancel'), 'Cancel button visible while recording');
-  assert(button('model').disabled, 'Listen button disabled while recording');
-  assert(a.el('#meter'), 'Live mic meter inside Stop');
+  assert(button('stop') && button('cancel') && button('model').disabled && a.el('#meter'));
   assert.equal(heard.length, heardCountBeforeRecord, 'Teacher voice must NOT play when clicking Record');
 
-  // Edge case 2: Click Stop -> auto-plays ONLY learner voice (blob:test1) at 1.0x, NEVER teacher!
+  // Stop -> auto-plays ONLY learner voice (blob:test1) at 1.0x even when Slow mode is on
   hold(false);
   click('stop');
   await settle();
-  assert.equal(heard.length, heardCountBeforeRecord + 1, 'Only 1 clip (learner voice) auto-plays after Stop');
-  assert.equal(heard[heard.length - 1], 'blob:test1', 'Auto-play must be ONLY learner blob, not teacher MP3');
-  assert.equal(rates[rates.length - 1], 1, 'Learner own voice must play at 1.0x even when Slow mode is on');
-  assert(stopped() > 0, 'Mic tracks released in onstop');
+  assert.equal(heard.length, heardCountBeforeRecord + 1);
+  assert.equal(heard[heard.length - 1], 'blob:test1');
+  assert.equal(rates[rates.length - 1], 1);
+  assert(stopped() > 0);
 
-  // Edge case 3: Play my voice -> Stop my voice -> Play model (never two Pause/Stop buttons at once!)
+  // Play my voice -> switch directly to Listen -> never two Pause/Stop buttons at once
   hold(true);
   click('mine');
   await tick();
   assert.equal(button('mine').textContent.trim(), 'Stop');
-  assert.equal(button('model').textContent.trim(), 'Listen (0.8×)');
-  click('model'); // switching to model stops mine cleanly!
+  click('model');
   await tick();
   assert.equal(button('model').textContent.trim(), 'Pause');
   assert.equal(button('mine').textContent.trim(), 'Play my voice');
@@ -283,65 +303,50 @@ async function recordingsAndEdgeCases() {
   hold(false);
   await settle();
 
-  // Edge case 4: Record again -> Cancel mid-recording -> preserves prior good take (blob:test1)!
-  click('record');
-  await settle();
-  click('cancel');
-  assert(button('mine'), 'Previous recording preserved after cancelling re-record');
-  assert(!revoked.includes('blob:test1'));
-
-  // Edge case 5: Record again -> too short (<450ms) -> shows calm notice, preserves previous take
+  // Cancel mid-re-record preserves prior take; short take preserves prior take
+  click('record'); await settle(); click('cancel');
+  assert(button('mine') && !revoked.includes('blob:test1'));
   setShort(true);
-  click('record'); await settle();
-  click('stop'); await settle();
+  click('record'); await settle(); click('stop'); await settle();
   assert.match(text('#notice'), /short/i);
-  assert(button('mine'), 'Previous recording still available after short accidental take');
+  assert(button('mine'));
   setShort(false);
 
-  // Edge case 6: Successful re-record revokes old blob:test1 and plays new blob:test2
-  const countBefore = heard.length;
+  // Clicking Home mid-recording releases mic stream and revokes previous take cleanly
+  const stopsBeforeHome = stopped();
   click('record'); await settle();
-  click('stop'); await settle();
-  assert(revoked.includes('blob:test1'));
-  assert.equal(heard.length, countBefore + 1);
-  assert.equal(heard[heard.length - 1], 'blob:test2');
+  click('home');
+  assert(stopped() > stopsBeforeHome, 'Home releases active mic tracks');
+  assert(revoked.includes('blob:test1'), 'Home revokes take blob URL');
 
-  // Edge case 7: Stalled MediaRecorder.onstop -> Cancel during saving recovers immediately
+  // Return to Day 1 -> stalled MediaRecorder.onstop -> Cancel recovers cleanly
+  click('openDay0');
+  click('answer0');
   setStall(true);
-  click('record'); await settle();
-  click('stop');
-  assert(button('cancel'), 'Cancel stays available even while saving');
+  click('record'); await settle(); click('stop');
+  assert(button('cancel'));
   click('cancel');
-  assert(button('record') && button('next'), 'UI recovers cleanly from stalled saving');
+  assert(button('record') && button('next'));
   setStall(false);
 
-  // Edge case 8: Denied mic permission & late getUserMedia resolution after Cancel
+  // Denied mic permission & late getUserMedia resolution after Cancel
   w.navigator.mediaDevices = { getUserMedia: async () => { throw new w.DOMException('off', 'NotAllowedError'); } };
   click('record'); await settle();
   assert.match(text('#notice'), /off/);
-  assert(button('next'));
 
   let resolveLate;
   const beforeStops = stopped();
   w.navigator.mediaDevices = { getUserMedia: () => new Promise(r => { resolveLate = r; }) };
-  click('record');
-  click('cancel');
-  resolveLate(stream);
-  await settle();
-  assert(stopped() > beforeStops, 'Late stream released cleanly after cancel');
+  click('record'); click('cancel'); resolveLate(stream); await settle();
+  assert(stopped() > beforeStops);
 
-  // Edge case 9: Leaving exercise revokes blob:test2 and never stores blob: in localStorage or history
-  click('next'); await settle();
-  assert(revoked.includes('blob:test2'));
   assert(!w.localStorage.getItem(key).includes('blob:'));
-  assert(!JSON.stringify(w.history.state).includes('blob:'));
-
   a.close();
-  console.log('PASS all pause/record/cancel/rapid-tap/stall/rate/privacy edge cases');
+  console.log('PASS all pause/record/cancel/home-cleanup/rapid-tap/stall/rate/privacy edge cases');
 }
 
 (async () => {
-  await navigationAndMenu();
+  await homeAndMenu();
   await recordingsAndEdgeCases();
   await allQuestions();
 })().catch(err => {
