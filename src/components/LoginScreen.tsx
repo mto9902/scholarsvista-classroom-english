@@ -104,6 +104,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
             </button>
           </div>
           <p className="demoHint">student / student123 &nbsp;·&nbsp; admin / admin123</p>
+          <a className="guideLink" href="/how-it-works">How the app works</a>
         </section>
       </main>
     </>

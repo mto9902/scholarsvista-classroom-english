@@ -1,0 +1,33 @@
+.guideLink,.guideMenu,.guideNav a,.guide a {color:inherit}
+.guideLink {display:inline-flex;align-items:center;min-height:44px;align-self:center;font-size:1.45rem;text-underline-offset:4px}
+.guideMenu,.guideNav a {display:flex;align-items:center;text-decoration:none}
+.guideNav {display:flex;justify-content:space-between}
+.guideNav a {font-size:clamp(1.14rem,5vw,1.55rem)}
+main.guide {width:min(100%,800px);margin:auto;padding:32px var(--side) 56px;display:block;font:1.05rem/1.55 system-ui,sans-serif}
+.guideIntro,.sampleTitle {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.guide h1 {font:clamp(2.65rem,7vw,4rem)/1 var(--display)}
+.guide h2 {font:clamp(1.9rem,5vw,2.3rem)/1.05 var(--display)}
+.guide p {margin-top:10px}
+.guide section {padding-block:24px}
+.guide section + section + section {border-top:2px dashed #ccc}
+.guide .sample {border:var(--line) solid;border-radius:var(--radius);padding:clamp(14px,3vw,24px);margin:24px 0 6px;box-shadow:4px 4px var(--yellow)}
+.sampleTitle button {text-decoration:underline;font:1.4rem var(--display);min-height:44px}
+.sample audio {display:block;width:100%;margin:14px 0}
+.sample .sentence {font-size:1.2rem;font-weight:600}
+.sample mark {background:var(--yellow)}
+.answers {display:flex;gap:10px;margin:18px 0 12px;flex-wrap:wrap}
+.answers button,.guide .repoLink {border:3px solid;border-radius:var(--radius);font:1.55rem/1 var(--display);padding:10px;flex:1 0 auto}
+.answers button:enabled:hover,.answers .hit,.guide .repoLink {background:var(--yellow);opacity:1}
+.answers .missed {text-decoration:line-through}
+.sample .result {font-size:.95rem}
+.guide .source {font:.93em var(--mono);text-underline-offset:3px;overflow-wrap:anywhere}
+.guide details {margin-top:14px}
+.guide summary {cursor:pointer;font:1.5rem/1.2 var(--display);padding-block:8px}
+.guide code {display:block;background:#111;color:white;font:.95rem/1.6 var(--mono);padding:10px 14px;white-space:pre-wrap;margin-top:12px}
+.guide .repoLink {display:block;text-align:center;text-decoration:none}
+.guide .repoLink:hover {background:black;color:white;border-color:black}
+@media(max-width:580px){
+  .guideIntro .scene {display:none}
+  .answers {flex-direction:column}
+  main.guide {padding-top:22px}
+}

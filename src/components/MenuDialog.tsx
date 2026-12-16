@@ -136,6 +136,11 @@ export function MenuDialog({
         </button>
       )}
 
+      <a className="row guideMenu" href="/how-it-works" target="_blank" rel="noopener" onClick={onClose}>
+        <span>How the app works</span>
+        <span><img alt="" src="/assets/icons/chevron-right.svg" /></span>
+      </a>
+
       <div className="reportActions">
         <button type="button" className="row" onClick={() => { onClose(); onLogout(); }}>
           <span>Sign out</span>

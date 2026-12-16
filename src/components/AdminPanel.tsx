@@ -288,6 +288,7 @@ export function AdminPanel({
                 <div>
                   <h1>Courses ({courses.length})</h1>
                   <p className="adminSub">Add, edit, or remove classroom English courses.</p>
+                  <a className="guideLink" href="/how-it-works" target="_blank" rel="noopener">How the app works</a>
                 </div>
                 <div className="adminHeadActions">
                   {!hasGrade6 && (
